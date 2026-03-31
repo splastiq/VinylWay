@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vinyl Touch Player</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="player-card">
+        <div class="copy-block">
+          <p class="eyebrow">Vinyl Touch Deck</p>
+          <h1>Плеер с управлением как у настоящей пластинки</h1>
+          <p class="lead">
+            Загрузи трек, нажми play и управляй пластинкой пальцем: вращение по
+            часовой прокручивает вперед, против часовой отматывает назад, резкие
+            движения дают скретч из самого трека.
+          </p>
+        </div>
+
+        <div class="deck-layout">
+          <div class="disc-stage">
+            <div class="turntable-glow" aria-hidden="true"></div>
+            <div class="disc-rig">
+              <button
+                class="vinyl"
+                id="vinyl"
+                type="button"
+                aria-label="Виниловая пластинка для скретча"
+              >
+                <span class="vinyl__grooves" aria-hidden="true"></span>
+                <span class="vinyl__label" aria-hidden="true">
+                  <span class="vinyl__label-ring"></span>
+                  <span class="vinyl__spindle"></span>
+                </span>
+              </button>
+
+              <div class="pitch-panel">
+                <p class="pitch-panel__title">Pitch</p>
+                <div class="pitch-slider-wrap">
+                  <div
+                    class="pitch-track"
+                    id="pitchTrack"
+                    role="slider"
+                    tabindex="0"
+                    aria-label="Pitch control"
+                    aria-valuemin="-16"
+                    aria-valuemax="16"
+                    aria-valuenow="0"
+                  >
+                    <span class="pitch-track__center" aria-hidden="true"></span>
+                    <span class="pitch-track__thumb" id="pitchThumb" aria-hidden="true"></span>
+                  </div>
+                  <div class="pitch-scale" aria-hidden="true">
+                    <span>-</span>
+                    <span>0</span>
+                    <span>+</span>
+                  </div>
+                </div>
+                <p class="pitch-value" id="pitchValue">0.0%</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-panel">
+            <div class="source-row">
+              <label class="file-picker" for="fileInput">
+                <span>Загрузить трек</span>
+                <input id="fileInput" type="file" accept="audio/*" />
+              </label>
+              <button class="ghost-btn" id="demoButton" type="button">
+                Демо-трек
+              </button>
+            </div>
+
+            <div class="buttons-row">
+              <button class="primary-btn" id="playButton" type="button" disabled>
+                Play
+              </button>
+              <button class="ghost-btn" id="rewindButton" type="button" disabled>
+                К началу
+              </button>
+            </div>
+
+            <div class="track-meta">
+              <p class="track-name" id="trackName">Трек не загружен</p>
+              <p class="track-state" id="trackState">Ожидание файла</p>
+            </div>
+
+            <div class="progress-block">
+              <div class="time-row">
+                <span id="currentTime">0:00</span>
+                <span id="durationTime">0:00</span>
+              </div>
+              <div class="progress-rail" aria-hidden="true">
+                <div class="progress-fill" id="progressFill"></div>
+              </div>
+            </div>
+
+            <ul class="gesture-hints">
+              <li>По часовой: вперед</li>
+              <li>Против часовой: назад</li>
+              <li>Быстро вперед-назад: скретч</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="./script.js"></script>
+  </body>
+</html>
