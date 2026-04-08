@@ -423,7 +423,10 @@ function syncButtons() {
   const hasTrack = Boolean(playerState.buffer);
   playButton.disabled = !hasTrack;
   rewindButton.disabled = !hasTrack;
-  playButton.textContent = playerState.isPlaying ? "Pause" : "Play";
+  const playIcon = document.getElementById("playIcon");
+  if (playIcon) {
+    playIcon.className = playerState.isPlaying ? "bi bi-pause-fill" : "bi bi-play-fill";
+  }
 }
 
 function syncLabels() {
@@ -559,8 +562,18 @@ async function loadTrack(file) {
 
 async function loadDemoTrack() {
   await ensureAudioGraph();
-  const demoBuffer = createDemoTrackBuffer(playerState.audioContext);
-  applyLoadedBuffer(demoBuffer, "Built-in Demo Groove", "Встроенный демо-трек готов");
+
+  if (playerState.demoBuffer) {
+    applyLoadedBuffer(playerState.demoBuffer, "scratch_tool.mp3", "Демо-трек готов");
+    fileInput.value = "";
+    return;
+  }
+
+  const response = await fetch("scratch_tool.mp3");
+  const bytes = await response.arrayBuffer();
+  const decoded = await playerState.audioContext.decodeAudioData(bytes);
+  playerState.demoBuffer = decoded;
+  applyLoadedBuffer(decoded, "scratch_tool.mp3", "Демо-трек готов");
   fileInput.value = "";
 }
 
@@ -725,8 +738,8 @@ fileInput.addEventListener("change", async (event) => {
 });
 
 demoButton.addEventListener("click", async () => {
-  trackName.textContent = "Подготовка демо...";
-  setStatus("Генерация встроенного трека");
+  trackName.textContent = "Загрузка демо...";
+  setStatus("Загрузка scratch_tool.mp3");
 
   try {
     await loadDemoTrack();
@@ -737,7 +750,7 @@ demoButton.addEventListener("click", async () => {
     playerState.targetSpeed = 0;
     playerState.renderSpeed = 0;
     trackName.textContent = "Ошибка демо";
-    setStatus("Не удалось создать встроенный трек");
+    setStatus("Не удалось загрузить scratch_tool.mp3");
     syncButtons();
     syncLabels();
   }
@@ -827,3 +840,15 @@ syncButtons();
 syncPitchControl();
 syncLabels();
 playerState.rafId = requestAnimationFrame(animate);
+
+const pitchToggle = document.getElementById("pitchToggle");
+const pitchPanel = document.getElementById("pitchPanel");
+const pitchToggleIcon = document.getElementById("pitchToggleIcon");
+
+if (pitchToggle && pitchPanel) {
+  pitchToggle.addEventListener("click", () => {
+    const isHidden = pitchPanel.classList.toggle("pitch-panel--collapsed");
+    pitchToggleIcon.className = isHidden ? "bi bi-eye-slash" : "bi bi-eye";
+    pitchToggle.setAttribute("aria-label", isHidden ? "Показать питч-слайдер" : "Скрыть питч-слайдер");
+  });
+}

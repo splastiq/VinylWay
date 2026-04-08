@@ -215,6 +215,36 @@ h1 {
   color: var(--text-soft);
 }
 
+.pitch-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pitch-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--text-soft);
+  cursor: pointer;
+  padding: 0.15rem 0.25rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  line-height: 1;
+  transition: color 0.15s;
+}
+
+.pitch-toggle-btn:hover {
+  color: var(--text-main);
+}
+
+.pitch-panel--collapsed .pitch-slider-wrap,
+.pitch-panel--collapsed .pitch-value {
+  display: none;
+}
+
 .pitch-slider-wrap {
   display: flex;
   align-items: stretch;
