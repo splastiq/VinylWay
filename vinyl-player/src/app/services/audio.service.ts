@@ -139,6 +139,12 @@ export class AudioService {
 
   constructor() {
     this._startAnimationLoop();
+    // iOS unlock fallback: first touch anywhere creates the AudioContext synchronously
+    document.addEventListener(
+      'touchstart',
+      () => this.unlockAudioSync(),
+      { once: true, passive: true },
+    );
   }
 
   // ── Animation loop ───────────────────────────────────────────────────────
@@ -170,25 +176,31 @@ export class AudioService {
   }
 
   // ── Audio graph ──────────────────────────────────────────────────────────
-  async ensureAudioGraph(): Promise<void> {
-    const s = this._s;
-    if (s.audioContext) {
-      if (s.audioContext.state === 'suspended') await s.audioContext.resume();
-      return;
-    }
 
+  /**
+   * Synchronous — must be called directly inside a user-gesture handler
+   * (before any `await`) so iOS Safari allows audio playback.
+   */
+  unlockAudioSync(): void {
+    if (!this._s.audioContext) this._createAudioGraph();
+    // Intentionally not awaited — iOS only needs the call to happen
+    // synchronously within the gesture; the Promise resolves on its own.
+    if (this._s.audioContext!.state === 'suspended') {
+      this._s.audioContext!.resume().catch(() => {});
+    }
+  }
+
+  private _createAudioGraph(): void {
+    const w = window as unknown as Record<string, unknown>;
     const AudioContextClass =
-      (window as unknown as Record<string, unknown>)['AudioContext'] as
-        | typeof AudioContext
-        | undefined ??
-      (window as unknown as Record<string, unknown>)['webkitAudioContext'] as
-        | typeof AudioContext
-        | undefined;
+      (w['AudioContext'] as typeof AudioContext | undefined) ??
+      (w['webkitAudioContext'] as typeof AudioContext | undefined);
     if (!AudioContextClass) throw new Error('Web Audio API недоступен в этом браузере.');
 
     const ctx = new AudioContextClass({ latencyHint: 'interactive' });
     const processor = ctx.createScriptProcessor(1024, 0, 2);
     const masterGain = ctx.createGain();
+    const s = this._s;
 
     processor.onaudioprocess = (event: AudioProcessingEvent) => {
       const outL = event.outputBuffer.getChannelData(0);
@@ -255,8 +267,13 @@ export class AudioService {
     s.audioContext = ctx;
     s.processor = processor;
     s.masterGain = masterGain;
+  }
 
-    if (ctx.state === 'suspended') await ctx.resume();
+  async ensureAudioGraph(): Promise<void> {
+    if (!this._s.audioContext) this._createAudioGraph();
+    if (this._s.audioContext!.state === 'suspended') {
+      await this._s.audioContext!.resume();
+    }
   }
 
   // ── Track loading ────────────────────────────────────────────────────────

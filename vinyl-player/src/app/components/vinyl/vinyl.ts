@@ -33,12 +33,9 @@ export class VinylComponent {
     return { angle: Math.atan2(dy, dx), radius: Math.hypot(dx, dy) };
   }
 
-  async onPointerDown(event: PointerEvent): Promise<void> {
-    try {
-      await this.audio.ensureAudioGraph();
-    } catch {
-      return;
-    }
+  onPointerDown(event: PointerEvent): void {
+    // Must be synchronous so iOS Safari allows audio in this gesture
+    this.audio.unlockAudioSync();
     const { angle, radius } = this.pointerAngle(event);
     if (this.audio.beginDrag(event.pointerId, angle, radius)) {
       this.elRef.nativeElement.setPointerCapture(event.pointerId);

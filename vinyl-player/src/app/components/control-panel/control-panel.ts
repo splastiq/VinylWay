@@ -63,10 +63,12 @@ export class ControlPanelComponent {
   }
 
   async loadDemo(): Promise<void> {
+    this.audio.unlockAudioSync(); // sync unlock before any await
     await this.audio.loadDemoTrack();
   }
 
   async togglePlay(): Promise<void> {
+    this.audio.unlockAudioSync(); // sync unlock before any await
     try {
       await this.audio.togglePlayback();
     } catch {
