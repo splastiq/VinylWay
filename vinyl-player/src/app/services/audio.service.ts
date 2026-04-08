@@ -143,7 +143,7 @@ export class AudioService {
     document.addEventListener(
       'touchstart',
       () => this.unlockAudioSync(),
-      { once: true, passive: true },
+      { once: true },
     );
   }
 
@@ -197,7 +197,13 @@ export class AudioService {
       (w['webkitAudioContext'] as typeof AudioContext | undefined);
     if (!AudioContextClass) throw new Error('Web Audio API недоступен в этом браузере.');
 
-    const ctx = new AudioContextClass({ latencyHint: 'interactive' });
+    // Old iOS (webkitAudioContext) ignores or rejects constructor options
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioContextClass({ latencyHint: 'interactive' });
+    } catch {
+      ctx = new AudioContextClass();
+    }
     const processor = ctx.createScriptProcessor(1024, 0, 2);
     const masterGain = ctx.createGain();
     const s = this._s;
@@ -260,6 +266,15 @@ export class AudioService {
       s.playhead = ph;
       s.renderSpeed = speed;
     };
+
+    // iOS sometimes silences ScriptProcessorNode with 0 input channels.
+    // A silent oscillator keeps the audio graph active.
+    const pump = ctx.createOscillator();
+    const pumpGain = ctx.createGain();
+    pumpGain.gain.value = 0;
+    pump.connect(pumpGain);
+    pumpGain.connect(processor);
+    pump.start();
 
     processor.connect(masterGain);
     masterGain.connect(ctx.destination);
@@ -467,20 +482,6 @@ export class AudioService {
           ? 'Скраб вперед'
           : 'Скраб назад';
     this._trackStatus.set(label);
-  }
-
-  getDebugInfo(): string {
-    const ctx = this._s.audioContext;
-    const lines = [
-      `AudioContext: ${ctx ? ctx.state : 'null'}`,
-      `sampleRate: ${ctx?.sampleRate ?? '—'}`,
-      `buffer: ${this._s.buffer ? `${this._s.buffer.duration.toFixed(1)}s` : 'null'}`,
-      `isPlaying: ${this._s.isPlaying}`,
-      `targetSpeed: ${this._s.targetSpeed.toFixed(3)}`,
-      `renderSpeed: ${this._s.renderSpeed.toFixed(3)}`,
-      `playhead: ${this._s.playhead.toFixed(2)}`,
-    ];
-    return lines.join('\n');
   }
 
   endDrag(pointerId: number): void {

@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { AudioService } from '../../services/audio.service';
 
 @Component({
@@ -51,21 +51,11 @@ import { AudioService } from '../../services/audio.service';
         </div>
       </div>
 
-      <!-- DEBUG PANEL — удали после диагностики -->
-      <div style="margin-top:1rem">
-        <button class="ghost-btn" type="button" style="font-size:0.75rem;padding:0.4rem 0.8rem" (click)="showDebug()">
-          🔍 Debug
-        </button>
-        @if (debugInfo()) {
-          <pre style="margin-top:0.5rem;font-size:0.7rem;color:var(--text-soft);white-space:pre-wrap;line-height:1.6">{{ debugInfo() }}</pre>
-        }
-      </div>
     </div>
   `,
 })
 export class ControlPanelComponent {
   protected readonly audio = inject(AudioService);
-  protected readonly debugInfo = signal('');
 
   async onFileChange(event: Event): Promise<void> {
     const [file] = (event.target as HTMLInputElement).files ?? [];
@@ -76,10 +66,6 @@ export class ControlPanelComponent {
   async loadDemo(): Promise<void> {
     this.audio.unlockAudioSync(); // sync unlock before any await
     await this.audio.loadDemoTrack();
-  }
-
-  showDebug(): void {
-    this.debugInfo.set(this.audio.getDebugInfo());
   }
 
   async togglePlay(): Promise<void> {

@@ -20,6 +20,15 @@ body {
   margin: 0;
   min-height: 100%;
   user-select: none;
+  /* Extend background behind Dynamic Island and home indicator */
+  background-color: #08111f;
+}
+
+body {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 body {
