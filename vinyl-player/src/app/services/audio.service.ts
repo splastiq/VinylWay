@@ -469,6 +469,20 @@ export class AudioService {
     this._trackStatus.set(label);
   }
 
+  getDebugInfo(): string {
+    const ctx = this._s.audioContext;
+    const lines = [
+      `AudioContext: ${ctx ? ctx.state : 'null'}`,
+      `sampleRate: ${ctx?.sampleRate ?? '—'}`,
+      `buffer: ${this._s.buffer ? `${this._s.buffer.duration.toFixed(1)}s` : 'null'}`,
+      `isPlaying: ${this._s.isPlaying}`,
+      `targetSpeed: ${this._s.targetSpeed.toFixed(3)}`,
+      `renderSpeed: ${this._s.renderSpeed.toFixed(3)}`,
+      `playhead: ${this._s.playhead.toFixed(2)}`,
+    ];
+    return lines.join('\n');
+  }
+
   endDrag(pointerId: number): void {
     const s = this._s;
     if (!s.isDragging || pointerId !== s.activePointerId) return;
