@@ -1,0 +1,63 @@
+<div [class]="wrapperClass()">
+  <div class="flex items-center gap-[0.45rem]">
+    <p class="m-0 text-sm font-bold uppercase tracking-[0.08em] text-[#f4efe5]">Pitch</p>
+  </div>
+
+  <div [class]="sliderWrapClass()">
+    @if (layout() === 'bottom') {
+      <span class="font-bold text-[#f4efe5] shrink-0" aria-hidden="true">-</span>
+    }
+    <div
+      #pitchTrack
+      class="pitch-track ps-5"
+      role="slider"
+      tabindex="0"
+      aria-label="Pitch control"
+      [attr.aria-orientation]="layout() === 'bottom' ? 'horizontal' : 'vertical'"
+      [aria-valuemin]="-pitchRange"
+      [aria-valuemax]="pitchRange"
+      [attr.aria-valuenow]="audio.pitchAriaValue()"
+      [attr.aria-valuetext]="audio.pitchAriaText()"
+      (pointerdown)="onPitchDown($event)"
+      (pointermove)="onPitchMove($event)"
+      (pointerup)="onPitchUp($event)"
+      (pointercancel)="onPitchUp($event)"
+      (keydown)="onPitchKey($event)"
+    >
+      <span class="pitch-track__center" aria-hidden="true"></span>
+      <span
+        class="pitch-track__thumb"
+        [style.top.%]="layout() === 'side' ? audio.pitchThumbTop() : null"
+        [style.left.%]="layout() === 'bottom' ? audio.pitchThumbTop() : null"
+        aria-hidden="true"
+      ></span>
+    </div>
+    @if (layout() === 'side') {
+      <div
+        class="grid content-between justify-items-start font-bold text-[#f4efe5]"
+        [style.height]="'var(--pitch-track-h)'"
+        aria-hidden="true"
+      >
+        <span>-</span>
+        <span>0</span>
+        <span>+</span>
+      </div>
+    } @else {
+      <span class="font-bold text-[#f4efe5] shrink-0" aria-hidden="true">+</span>
+    }
+  </div>
+
+  <div class="flex items-center gap-[0.4rem]">
+    <p class="m-0 text-[0.9rem] [font-variant-numeric:tabular-nums]">{{ audio.pitchText() }}</p>
+  </div>
+  <button
+    class="flex items-center justify-center bg-transparent border-0 text-[rgba(244,239,229,0.72)] cursor-pointer py-[0.15rem] px-[0.25rem] rounded text-[0.85rem] transition-colors duration-150 disabled:opacity-30 disabled:cursor-default disabled:pointer-events-none hover:text-accent"
+    type="button"
+    title="Сбросить питч"
+    [disabled]="audio.pitchPercent() === 0"
+    (click)="audio.setPitchPercent(0)"
+  >
+    <!-- <i class="bi bi-arrow-counterclockwise"></i> -->
+    RESET
+  </button>
+</div>

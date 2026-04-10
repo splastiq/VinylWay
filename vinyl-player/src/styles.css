@@ -1,26 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Custom properties ──────────────────────────────────────────────────── */
 :root {
-  --bg-top: #08111f;
-  --bg-bottom: #04070d;
-  --panel: rgba(10, 18, 32, 0.82);
-  --panel-border: rgba(255, 255, 255, 0.08);
-  --text-main: #f4efe5;
-  --text-soft: rgba(244, 239, 229, 0.72);
-  --accent: #ff7b3d;
-  --accent-soft: rgba(255, 123, 61, 0.35);
-  --groove-shadow: rgba(0, 0, 0, 0.48);
   --disc-size: min(76vw, 26rem);
+  --pitch-track-h: min(68vw, 18rem);
 }
 
-* {
-  box-sizing: border-box;
+@media (max-width: 920px) {
+  :root {
+    --pitch-track-h: min(52vw, 15rem);
+  }
 }
 
-html,
-body {
-  margin: 0;
-  min-height: 100%;
-  user-select: none;
-  /* Extend background behind Dynamic Island and home indicator */
+/* ── Base ───────────────────────────────────────────────────────────────── */
+html {
   background-color: #08111f;
 }
 
@@ -29,66 +24,15 @@ body {
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
-}
-
-body {
   font-family: 'Space Grotesk', sans-serif;
-  color: var(--text-main);
-  background:
+  background-color: #08111f;
+  background-image:
     radial-gradient(circle at top, rgba(255, 123, 61, 0.16), transparent 28%),
     radial-gradient(circle at bottom left, rgba(43, 153, 255, 0.14), transparent 30%),
-    linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+    linear-gradient(180deg, #08111f, #04070d);
 }
 
-button,
-input {
-  font: inherit;
-}
-
-.app-shell {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 2rem 1.25rem;
-}
-
-.player-card {
-  width: min(1100px, 100%);
-  padding: clamp(1.25rem, 2vw, 2rem);
-  border-radius: 2rem;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)),
-    var(--panel);
-  border: 1px solid var(--panel-border);
-  backdrop-filter: blur(14px);
-  box-shadow:
-    0 24px 80px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-.deck-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
-  gap: 2rem;
-  align-items: center;
-  margin-top: 2rem;
-}
-
-.disc-stage {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: calc(var(--disc-size) + 5rem);
-}
-
-.disc-rig {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: clamp(1rem, 2vw, 1.75rem);
-}
-
+/* ── Turntable glow ──────────────────────────────────────────────────────── */
 .turntable-glow {
   position: absolute;
   inset: 50% auto auto 50%;
@@ -102,7 +46,7 @@ input {
   filter: blur(18px);
 }
 
-/* ── Vinyl disc ─────────────────────────────────────────────────────────── */
+/* ── Vinyl disc — multi-layer gradients + pseudo-elements ────────────────── */
 .vinyl {
   position: relative;
   width: var(--disc-size);
@@ -145,7 +89,7 @@ input {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.03),
     inset 0 0 0 24px transparent,
-    inset 0 0 18px var(--groove-shadow);
+    inset 0 0 18px rgba(0, 0, 0, 0.48);
 }
 
 .vinyl__grooves::before,
@@ -192,67 +136,11 @@ input {
     0 0 0 0.5rem rgba(255, 255, 255, 0.06);
 }
 
-/* ── Pitch panel ────────────────────────────────────────────────────────── */
-.pitch-panel {
-  display: grid;
-  justify-items: center;
-  gap: 0.85rem;
-  color: var(--text-soft);
-}
-
-.pitch-panel__header {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.pitch-toggle-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  color: var(--text-soft);
-  cursor: pointer;
-  padding: 0.15rem 0.25rem;
-  border-radius: 4px;
-  font-size: 0.85rem;
-  line-height: 1;
-  transition: color 0.15s;
-}
-
-.pitch-toggle-btn:hover {
-  color: var(--text-main);
-}
-
-.pitch-panel--collapsed .pitch-slider-wrap,
-.pitch-panel--collapsed .pitch-value {
-  display: none;
-}
-
-.pitch-slider-wrap {
-  display: flex;
-  align-items: stretch;
-  gap: 0.8rem;
-}
-
-.pitch-panel__title,
-.pitch-value {
-  margin: 0;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.pitch-panel__title {
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-main);
-}
-
+/* ── Pitch track — complex gradients + interaction ───────────────────────── */
 .pitch-track {
   position: relative;
   width: 1.5rem;
-  height: min(68vw, 18rem);
+  height: var(--pitch-track-h);
   border-radius: 999px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
@@ -302,171 +190,26 @@ input {
     0 0 16px rgba(255, 123, 61, 0.22);
 }
 
-.pitch-scale {
-  display: grid;
-  height: min(68vw, 18rem);
-  align-content: space-between;
-  justify-items: start;
-  font-weight: 700;
-  color: var(--text-main);
+/* Horizontal overrides */
+.pitch-panel--horizontal .pitch-track {
+  flex: 1;
+  width: auto;
+  height: 1.5rem;
+  cursor: ew-resize;
 }
 
-/* ── Controls ───────────────────────────────────────────────────────────── */
-.control-panel {
-  display: grid;
-  gap: 1.25rem;
+.pitch-panel--horizontal .pitch-track__center {
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 2.4rem;
+  transform: translate(-50%, -50%);
 }
 
-.source-row {
-  display: flex;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.file-picker {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: fit-content;
-  min-height: 3.2rem;
-  padding: 0.85rem 1.2rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: var(--text-main);
-  background: rgba(255, 255, 255, 0.05);
-  cursor: pointer;
-  overflow: hidden;
-}
-
-.file-picker input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.buttons-row {
-  display: flex;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.primary-btn,
-.ghost-btn {
-  min-height: 3.2rem;
-  padding: 0.8rem 1.25rem;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  transition:
-    transform 140ms ease,
-    background 140ms ease,
-    border-color 140ms ease,
-    opacity 140ms ease;
-}
-
-.primary-btn {
-  min-width: 8rem;
-  background: linear-gradient(135deg, #ff9958, var(--accent));
-  color: #1c0d06;
-}
-
-.ghost-btn {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: var(--text-main);
-}
-
-.primary-btn:disabled,
-.ghost-btn:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-}
-
-.primary-btn:not(:disabled):hover,
-.ghost-btn:not(:disabled):hover,
-.file-picker:hover {
-  transform: translateY(-1px);
-}
-
-.track-meta {
-  display: grid;
-  gap: 0.32rem;
-}
-
-.track-name {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 700;
-}
-
-.track-state {
-  margin: 0;
-  color: var(--text-soft);
-}
-
-.progress-block {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.time-row {
-  display: flex;
-  justify-content: space-between;
-  color: var(--text-soft);
-  font-variant-numeric: tabular-nums;
-}
-
-.progress-rail {
-  height: 0.6rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-}
-
-.progress-fill {
-  width: 0%;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #ffb26a, var(--accent));
-  box-shadow: 0 0 18px var(--accent-soft);
-}
-
-/* ── Responsive ─────────────────────────────────────────────────────────── */
-@media (max-width: 920px) {
-  .deck-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .disc-stage {
-    min-height: calc(var(--disc-size) + 2rem);
-  }
-
-  .pitch-track,
-  .pitch-scale {
-    height: min(52vw, 15rem);
-  }
-}
-
-@media (max-width: 600px) {
-  app-pitch-panel {
-    display: none;
-  }
-}
-
-@media (max-width: 540px) {
-  .player-card {
-    border-radius: 1.5rem;
-  }
-
-  .buttons-row {
-    flex-direction: column;
-  }
-
-  .primary-btn,
-  .ghost-btn,
-  .file-picker,
-  .source-row .ghost-btn {
-    width: 100%;
-  }
+.pitch-panel--horizontal .pitch-track__thumb {
+  top: 50%;
+  left: 0;
+  width: 0.68rem;
+  height: 2.9rem;
+  transform: translate(-50%, -50%);
 }

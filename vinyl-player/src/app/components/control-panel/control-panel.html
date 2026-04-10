@@ -1,0 +1,47 @@
+<div class="grid gap-5">
+  <div class="flex gap-3 flex-wrap">
+    <label
+      class="relative inline-flex items-center justify-center w-fit min-h-[3.2rem] px-5 py-[0.85rem] rounded-full border border-white/[0.12] text-[#f4efe5] bg-white/[0.05] cursor-pointer overflow-hidden transition-transform duration-[140ms] hover:-translate-y-px"
+      title="Загрузить трек"
+    >
+      <i class="bi bi-folder2-open"></i>
+      <input class="absolute inset-0 opacity-0 cursor-pointer" type="file" accept="audio/*" (change)="onFileChange($event)" />
+    </label>
+    <button
+      class="min-h-[3.2rem] px-5 py-[0.8rem] rounded-full border border-white/[0.12] bg-white/[0.04] text-[#f4efe5] transition-[transform,background,border-color,opacity] duration-[140ms] disabled:opacity-[0.42] disabled:cursor-not-allowed enabled:hover:-translate-y-px"
+      type="button"
+      title="Демо-трек"
+      (click)="loadDemo()"
+    >
+      <i class="bi bi-music-note-beamed"></i>
+    </button>
+  </div>
+
+  <div class="flex gap-3 flex-wrap max-[540px]:flex-col">
+    <button
+      class="min-w-[8rem] min-h-[3.2rem] px-5 py-[0.8rem] rounded-full border-0 [background:linear-gradient(135deg,#ff9958,#ff7b3d)] text-[#1c0d06] transition-[transform,background,opacity] duration-[140ms] disabled:opacity-[0.42] disabled:cursor-not-allowed enabled:hover:-translate-y-px max-[540px]:w-full"
+      type="button"
+      title="Play"
+      [disabled]="!audio.buffer()"
+      (click)="togglePlay()"
+    >
+      <i [class]="audio.isPlaying() ? 'bi bi-pause-fill' : 'bi bi-play-fill'"></i>
+    </button>
+    <button
+      class="min-h-[3.2rem] px-5 py-[0.8rem] rounded-full border border-white/[0.12] bg-white/[0.04] text-[#f4efe5] transition-[transform,background,border-color,opacity] duration-[140ms] disabled:opacity-[0.42] disabled:cursor-not-allowed enabled:hover:-translate-y-px max-[540px]:w-full"
+      type="button"
+      title="К началу"
+      [disabled]="!audio.buffer()"
+      (click)="audio.rewindToStart()"
+    >
+      <i class="bi bi-skip-start-fill"></i>
+    </button>
+  </div>
+
+  <div class="grid gap-[0.32rem]">
+    <p class="m-0 text-[1.15rem] font-bold text-[#f4efe5]">{{ audio.trackName() }}</p>
+    <!-- <p class="m-0 text-[rgba(244,239,229,0.72)]">{{ audio.trackStatus() }}</p> -->
+  </div>
+
+  <app-waveform />
+</div>

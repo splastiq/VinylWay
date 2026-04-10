@@ -3,6 +3,7 @@ import { AudioService } from '../../services/audio.service';
 
 @Component({
   selector: 'button[app-vinyl]',
+  templateUrl: './vinyl.html',
   host: {
     class: 'vinyl',
     'touch-action': 'none',
@@ -14,13 +15,6 @@ import { AudioService } from '../../services/audio.service';
     '(pointercancel)': 'onPointerUp($event)',
     '(lostpointercapture)': 'onLostCapture($event)',
   },
-  template: `
-    <span class="vinyl__grooves" aria-hidden="true"></span>
-    <span class="vinyl__label" aria-hidden="true">
-      <span class="vinyl__label-ring"></span>
-      <span class="vinyl__spindle"></span>
-    </span>
-  `,
 })
 export class VinylComponent {
   protected readonly audio = inject(AudioService);

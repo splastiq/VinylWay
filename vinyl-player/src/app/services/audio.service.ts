@@ -1,72 +1,17 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { createDemoTrackBuffer } from '../demo-track';
+import { clamp, normalizeAngleDelta } from '../utils/math.utils';
+import { formatTime } from '../utils/format.utils';
+import {
+  REVOLUTION_SECONDS,
+  MAX_SCRATCH_SPEED,
+  MIN_DRAG_RADIUS,
+  PITCH_RANGE_PERCENT,
+  SEEK_SMOOTHING_SAMPLES,
+  InternalState,
+} from './audio.constants';
+import { cubicSample } from './audio.helpers';
 
-const RPM = 33.3333333333;
-const REVOLUTION_SECONDS = 60 / RPM;
-const MAX_SCRATCH_SPEED = 6;
-const MIN_DRAG_RADIUS = 36;
-const PITCH_RANGE_PERCENT = 16;
-const SEEK_SMOOTHING_SAMPLES = 48;
-
-function clamp(v: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, v));
-}
-
-function formatTime(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
-  const total = Math.floor(seconds);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-}
-
-function normalizeAngleDelta(delta: number): number {
-  let a = delta;
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
-}
-
-function cubicSample(channel: Float32Array, position: number): number {
-  const last = channel.length - 1;
-  const base = Math.floor(position);
-  const frac = position - base;
-  const y0 = channel[clamp(base - 1, 0, last)];
-  const y1 = channel[clamp(base, 0, last)];
-  const y2 = channel[clamp(base + 1, 0, last)];
-  const y3 = channel[clamp(base + 2, 0, last)];
-  return (
-    0.5 *
-    (2 * y1 +
-      (-y0 + y2) * frac +
-      (2 * y0 - 5 * y1 + 4 * y2 - y3) * frac * frac +
-      (-y0 + 3 * y1 - 3 * y2 + y3) * frac * frac * frac)
-  );
-}
-
-interface InternalState {
-  audioContext: AudioContext | null;
-  processor: ScriptProcessorNode | null;
-  masterGain: GainNode | null;
-  buffer: AudioBuffer | null;
-  playhead: number;
-  targetSpeed: number;
-  renderSpeed: number;
-  isPlaying: boolean;
-  isDragging: boolean;
-  shouldResumeAfterDrag: boolean;
-  activePointerId: number | null;
-  lastDragAngle: number;
-  lastDragTime: number;
-  dragVelocity: number;
-  pitchPercent: number;
-  pitchPointerId: number | null;
-  visualRotation: number;
-  lastVisualPlayhead: number;
-  seekSmoothingSamples: number;
-  lastOutputLeft: number;
-  lastOutputRight: number;
-  demoBuffer: AudioBuffer | null;
-  rafId: number;
-}
+export { PITCH_RANGE_PERCENT } from './audio.constants';
 
 @Injectable({ providedIn: 'root' })
 export class AudioService {
@@ -128,8 +73,7 @@ export class AudioService {
     return `${p >= 0 ? '+' : ''}${p.toFixed(1)}%`;
   });
   readonly pitchThumbTop = computed(
-    () =>
-      ((this._pitchPercent() + PITCH_RANGE_PERCENT) / (PITCH_RANGE_PERCENT * 2)) * 100,
+    () => ((this._pitchPercent() + PITCH_RANGE_PERCENT) / (PITCH_RANGE_PERCENT * 2)) * 100,
   );
   readonly pitchAriaValue = computed(() => this._pitchPercent().toFixed(1));
   readonly pitchAriaText = computed(() => {
@@ -140,11 +84,7 @@ export class AudioService {
   constructor() {
     this._startAnimationLoop();
     // iOS unlock fallback: first touch anywhere creates the AudioContext synchronously
-    document.addEventListener(
-      'touchstart',
-      () => this.unlockAudioSync(),
-      { once: true },
-    );
+    document.addEventListener('touchstart', () => this.unlockAudioSync(), { once: true });
   }
 
   // ── Animation loop ───────────────────────────────────────────────────────
@@ -215,7 +155,10 @@ export class AudioService {
       outR.fill(0);
 
       const buf = s.buffer;
-      if (!buf) { s.renderSpeed = 0; return; }
+      if (!buf) {
+        s.renderSpeed = 0;
+        return;
+      }
 
       const duration = buf.duration;
       const srcRate = buf.sampleRate;
@@ -349,14 +292,9 @@ export class AudioService {
         return;
       }
 
-      let decoded: AudioBuffer;
-      try {
-        const response = await fetch('scratch_tool.mp3');
-        const bytes = await response.arrayBuffer();
-        decoded = await ctx.decodeAudioData(bytes);
-      } catch {
-        decoded = createDemoTrackBuffer(ctx, null);
-      }
+      const response = await fetch('scratch_tool.mp3');
+      const bytes = await response.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(bytes);
 
       this._s.demoBuffer = decoded;
       this._applyBuffer(decoded, 'scratch_tool.mp3', 'Демо-трек готов');
@@ -395,6 +333,15 @@ export class AudioService {
     this._trackStatus.set(s.isPlaying ? 'Воспроизведение' : 'Пауза');
   }
 
+  seekTo(time: number): void {
+    const s = this._s;
+    if (!s.buffer) return;
+    s.playhead = clamp(time, 0, s.buffer.duration);
+    s.lastVisualPlayhead = s.playhead;
+    this._scheduleSmoothing();
+    this._playhead.set(s.playhead);
+  }
+
   rewindToStart(): void {
     const s = this._s;
     if (!s.buffer) return;
@@ -417,14 +364,24 @@ export class AudioService {
     this._pitchPercent.set(s.pitchPercent);
   }
 
-  beginPitchDrag(pointerId: number, clientY: number, trackEl: HTMLElement): void {
+  beginPitchDrag(
+    pointerId: number,
+    clientPos: number,
+    trackEl: HTMLElement,
+    horizontal = false,
+  ): void {
     this._s.pitchPointerId = pointerId;
-    this._updatePitchFromPointer(clientY, trackEl);
+    this._updatePitchFromPointer(clientPos, trackEl, horizontal);
   }
 
-  updatePitchDrag(pointerId: number, clientY: number, trackEl: HTMLElement): void {
+  updatePitchDrag(
+    pointerId: number,
+    clientPos: number,
+    trackEl: HTMLElement,
+    horizontal = false,
+  ): void {
     if (pointerId !== this._s.pitchPointerId) return;
-    this._updatePitchFromPointer(clientY, trackEl);
+    this._updatePitchFromPointer(clientPos, trackEl, horizontal);
   }
 
   endPitchDrag(pointerId: number): void {
@@ -432,9 +389,15 @@ export class AudioService {
     this._s.pitchPointerId = null;
   }
 
-  private _updatePitchFromPointer(clientY: number, trackEl: HTMLElement): void {
+  private _updatePitchFromPointer(
+    clientPos: number,
+    trackEl: HTMLElement,
+    horizontal = false,
+  ): void {
     const rect = trackEl.getBoundingClientRect();
-    const ratio = clamp((clientY - rect.top) / rect.height, 0, 1);
+    const ratio = horizontal
+      ? clamp((clientPos - rect.left) / rect.width, 0, 1)
+      : clamp((clientPos - rect.top) / rect.height, 0, 1);
     this.setPitchPercent(ratio * PITCH_RANGE_PERCENT * 2 - PITCH_RANGE_PERCENT);
   }
 
@@ -459,7 +422,10 @@ export class AudioService {
   updateDrag(pointerId: number, angle: number, radius: number): void {
     const s = this._s;
     if (!s.isDragging || pointerId !== s.activePointerId) return;
-    if (radius < MIN_DRAG_RADIUS) { s.targetSpeed = 0; return; }
+    if (radius < MIN_DRAG_RADIUS) {
+      s.targetSpeed = 0;
+      return;
+    }
 
     const now = performance.now();
     const elapsed = Math.max((now - s.lastDragTime) / 1000, 0.008);

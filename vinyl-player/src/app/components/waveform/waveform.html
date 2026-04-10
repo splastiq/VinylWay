@@ -1,0 +1,17 @@
+<div class="grid gap-2">
+  <div class="flex justify-between text-[rgba(244,239,229,0.72)] [font-variant-numeric:tabular-nums] text-sm">
+    <span>{{ audio.currentTimeText() }}</span>
+    <span>{{ audio.durationText() }}</span>
+  </div>
+  <div
+    #wave
+    [class]="audio.buffer()
+      ? 'relative rounded-[0.6rem] overflow-hidden bg-black/[0.22] border border-white/[0.06] min-h-[64px] cursor-pointer transition-[border-color] duration-[160ms] hover:border-[rgba(255,123,61,0.3)]'
+      : 'relative rounded-[0.6rem] overflow-hidden bg-black/[0.22] border border-white/[0.06] min-h-[64px] flex items-center justify-center'"
+    (click)="seek($event)"
+  >
+    @if (!audio.buffer()) {
+      <span class="text-[rgba(244,239,229,0.72)] text-[0.82rem] opacity-55 pointer-events-none">Загрузите трек</span>
+    }
+  </div>
+</div>
