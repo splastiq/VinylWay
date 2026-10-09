@@ -48,6 +48,7 @@ export class AudioService {
   private readonly _isDragging = signal(false);
   private readonly _pitchPercent = signal(0);
   private readonly _trackName = signal('Трек не загружен');
+  private readonly _trackId = signal<string | null>(null);
   private readonly _trackStatus = signal('Ожидание файла');
   private readonly _playhead = signal(0);
   private readonly _visualRotation = signal(0);
@@ -57,6 +58,7 @@ export class AudioService {
   readonly isDragging = this._isDragging.asReadonly();
   readonly pitchPercent = this._pitchPercent.asReadonly();
   readonly trackName = this._trackName.asReadonly();
+  readonly trackId = this._trackId.asReadonly();
   readonly trackStatus = this._trackStatus.asReadonly();
   readonly playhead = this._playhead.asReadonly();
   readonly visualRotation = this._visualRotation.asReadonly();
@@ -235,7 +237,7 @@ export class AudioService {
   }
 
   // ── Track loading ────────────────────────────────────────────────────────
-  private _applyBuffer(buffer: AudioBuffer, name: string, status: string): void {
+  private _applyBuffer(buffer: AudioBuffer, name: string, status: string, trackId: string): void {
     const s = this._s;
     s.buffer = buffer;
     s.playhead = 0;
@@ -256,6 +258,7 @@ export class AudioService {
     this._playhead.set(0);
     this._visualRotation.set(0);
     this._trackName.set(name);
+    this._trackId.set(trackId);
     this._trackStatus.set(status);
   }
 
@@ -266,7 +269,12 @@ export class AudioService {
       await this.ensureAudioGraph();
       const bytes = await file.arrayBuffer();
       const decoded = await this._s.audioContext!.decodeAudioData(bytes.slice(0));
-      this._applyBuffer(decoded, file.name, 'Трек загружен, готов к воспроизведению');
+      this._applyBuffer(
+        decoded,
+        file.name,
+        'Трек загружен, готов к воспроизведению',
+        `file:${file.name}:${file.size}:${file.lastModified}`,
+      );
     } catch (err) {
       console.error(err);
       this._s.buffer = null;
@@ -275,6 +283,7 @@ export class AudioService {
       this._s.renderSpeed = 0;
       this._buffer.set(null);
       this._isPlaying.set(false);
+      this._trackId.set(null);
       this._trackName.set('Ошибка загрузки');
       this._trackStatus.set('Не удалось декодировать этот файл');
     }
@@ -288,7 +297,7 @@ export class AudioService {
       const ctx = this._s.audioContext!;
 
       if (this._s.demoBuffer) {
-        this._applyBuffer(this._s.demoBuffer, 'scratch_tool.mp3', 'Демо-трек готов');
+        this._applyBuffer(this._s.demoBuffer, 'scratch_tool.mp3', 'Демо-трек готов', 'demo:scratch_tool.mp3');
         return;
       }
 
@@ -297,7 +306,7 @@ export class AudioService {
       const decoded = await ctx.decodeAudioData(bytes);
 
       this._s.demoBuffer = decoded;
-      this._applyBuffer(decoded, 'scratch_tool.mp3', 'Демо-трек готов');
+      this._applyBuffer(decoded, 'scratch_tool.mp3', 'Демо-трек готов', 'demo:scratch_tool.mp3');
     } catch (err) {
       console.error(err);
       this._trackName.set('Ошибка демо');

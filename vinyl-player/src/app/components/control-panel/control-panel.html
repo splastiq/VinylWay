@@ -38,6 +38,42 @@
     </button>
   </div>
 
+  <div class="grid grid-cols-4 gap-2">
+    @for (index of cues.indices; track index) {
+      @let cueTime = cues.times()[index];
+      <button
+        class="flex flex-col items-center justify-center gap-0.5 min-h-[3.2rem] px-1 py-2 rounded-2xl border text-[0.72rem] font-bold tracking-wide transition-[transform,background,border-color,opacity] duration-[140ms] disabled:opacity-[0.42] disabled:cursor-not-allowed enabled:hover:-translate-y-px touch-manipulation select-none"
+        [class]="
+          cueTime == null
+            ? 'border-white/[0.12] bg-white/[0.04] text-[#f4efe5]'
+            : 'border-[rgba(255,123,61,0.45)] bg-[rgba(255,123,61,0.16)] text-[#ffd7bd]'
+        "
+        type="button"
+        [disabled]="!audio.buffer()"
+        [attr.title]="
+          cueTime == null
+            ? 'Поставить метку QUE ' + (index + 1)
+            : 'Перейти к QUE ' + (index + 1) + '. Удерживайте, чтобы удалить'
+        "
+        [attr.aria-label]="
+          cueTime == null
+            ? 'QUE ' + (index + 1) + ', метка не задана'
+            : 'QUE ' + (index + 1) + ', ' + formatTime(cueTime)
+        "
+        (pointerdown)="cues.onPointerDown(index)"
+        (pointerup)="cues.onPointerUp()"
+        (pointercancel)="cues.onPointerUp()"
+        (contextmenu)="cues.onContextMenu($event, index)"
+        (click)="cues.press(index)"
+      >
+        <span>QUE {{ index + 1 }}</span>
+        <span class="text-[0.68rem] font-medium opacity-70 [font-variant-numeric:tabular-nums]">
+          {{ cueTime == null ? '—' : formatTime(cueTime) }}
+        </span>
+      </button>
+    }
+  </div>
+
   <div class="grid gap-[0.32rem]">
     <p class="m-0 text-[1.15rem] font-bold text-[#f4efe5]">{{ audio.trackName() }}</p>
     <!-- <p class="m-0 text-[rgba(244,239,229,0.72)]">{{ audio.trackStatus() }}</p> -->
