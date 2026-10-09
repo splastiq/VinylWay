@@ -4,13 +4,16 @@
 
 /* ── Custom properties ──────────────────────────────────────────────────── */
 :root {
-  --disc-size: min(76vw, 26rem);
-  --pitch-track-h: min(68vw, 18rem);
+  /* Portrait: vinyl fills container width (100vw − main px-5×2 − section p-5×2 = 100vw − 5rem) */
+  --disc-size: min(calc(100vw - 5rem), 720px);
+  --pitch-track-h: min(72vw, 16rem);
 }
 
-@media (max-width: 920px) {
+@media (orientation: landscape) {
   :root {
-    --pitch-track-h: min(52vw, 15rem);
+    /* Landscape: vinyl fits in left column, bounded by height */
+    --disc-size: min(42vw, 60vh, 26rem);
+    --pitch-track-h: var(--disc-size);
   }
 }
 
@@ -212,4 +215,43 @@ body {
   width: 0.68rem;
   height: 2.9rem;
   transform: translate(-50%, -50%);
+}
+
+/* ── Player layout ───────────────────────────────────────────────────────── */
+
+/* Portrait: single column, vinyl on top */
+.player-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding-top: 0.75rem;
+}
+
+/* Portrait: vinyl fills the full container width */
+@media (orientation: portrait) {
+  .vinyl-area {
+    width: 100%;
+  }
+
+  .vinyl {
+    width: var(--disc-size);
+    height: var(--disc-size);
+    flex-shrink: 0;
+  }
+}
+
+/* Landscape: two columns */
+@media (orientation: landscape) {
+  .player-main {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .player-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+    gap: 2rem;
+    align-items: center;
+    padding-top: 0;
+  }
 }

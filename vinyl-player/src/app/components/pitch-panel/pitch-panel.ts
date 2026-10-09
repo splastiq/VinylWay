@@ -1,9 +1,19 @@
-import { Component, ElementRef, ViewChild, inject, signal, input, computed } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  ViewChild,
+  inject,
+  signal,
+  input,
+  computed,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { AudioService } from '../../services/audio.service';
 import { PITCH_RANGE_PERCENT } from '../../services/audio.constants';
 
 @Component({
   selector: 'app-pitch-panel',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './pitch-panel.html',
 })
 export class PitchPanelComponent {
@@ -62,9 +72,18 @@ export class PitchPanelComponent {
         event.preventDefault();
         this.audio.setPitchPercent(current + step);
         break;
-      case 'Home': event.preventDefault(); this.audio.setPitchPercent(-this.pitchRange); break;
-      case 'End':  event.preventDefault(); this.audio.setPitchPercent(this.pitchRange);  break;
-      case '0':    event.preventDefault(); this.audio.setPitchPercent(0); break;
+      case 'Home':
+        event.preventDefault();
+        this.audio.setPitchPercent(-this.pitchRange);
+        break;
+      case 'End':
+        event.preventDefault();
+        this.audio.setPitchPercent(this.pitchRange);
+        break;
+      case '0':
+        event.preventDefault();
+        this.audio.setPitchPercent(0);
+        break;
     }
   }
 }

@@ -6,12 +6,14 @@ import {
   effect,
   OnDestroy,
   afterNextRender,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import WaveSurfer from 'wavesurfer.js';
 import { AudioService } from '../../services/audio.service';
 
 @Component({
   selector: 'app-waveform',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './waveform.html',
 })
 export class WaveformComponent implements OnDestroy {
@@ -23,9 +25,8 @@ export class WaveformComponent implements OnDestroy {
   private loadBuffer(buf: AudioBuffer): void {
     if (!this.ws) return;
     this.wsLoaded = false;
-    const channelData: Float32Array[] = Array.from(
-      { length: buf.numberOfChannels },
-      (_, i) => buf.getChannelData(i),
+    const channelData: Float32Array[] = Array.from({ length: buf.numberOfChannels }, (_, i) =>
+      buf.getChannelData(i),
     );
     this.ws.load('', channelData, buf.duration);
   }

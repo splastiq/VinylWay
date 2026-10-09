@@ -1,9 +1,10 @@
-import { Component, ElementRef, inject } from '@angular/core';
+import { Component, ElementRef, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AudioService } from '../../services/audio.service';
 
 @Component({
   selector: 'button[app-vinyl]',
   templateUrl: './vinyl.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     class: 'vinyl',
     'touch-action': 'none',

@@ -1,12 +1,13 @@
-<main class="min-h-screen grid place-items-center py-8 px-5 select-none">
+<main class="player-main min-h-screen grid place-items-center py-6 px-5 select-none">
   <section
     class="w-full max-w-[1100px] p-5 deck:p-8 rounded-[2rem] max-[540px]:rounded-[1.5rem] border border-white/[0.08] backdrop-blur-[14px] [background:linear-gradient(145deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02)),rgba(10,18,32,0.82)] shadow-[0_24px_80px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)]"
   >
-    <div class="grid gap-8 items-center mt-8 grid-cols-1 deck:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
+    <div class="player-layout">
+      <!-- Vinyl column (top in portrait, left in landscape) -->
       <div class="flex flex-col gap-5">
-        <div class="relative grid place-items-center min-h-[calc(var(--disc-size)+5rem)] max-[920px]:min-h-[calc(var(--disc-size)+2rem)]">
+        <div class="vinyl-area relative grid place-items-center min-h-[var(--disc-size)]">
           <div class="turntable-glow" aria-hidden="true"></div>
-          <div class="relative z-10 flex items-center gap-[clamp(1rem,2vw,1.75rem)]">
+          <div class="relative z-10 flex items-center justify-center w-full gap-[clamp(1rem,2vw,1.75rem)]">
             <button
               app-vinyl
               type="button"
@@ -21,6 +22,8 @@
           <app-pitch-panel [layout]="'bottom'" />
         }
       </div>
+
+      <!-- Controls column (bottom in portrait, right in landscape) -->
       <app-control-panel />
     </div>
   </section>
