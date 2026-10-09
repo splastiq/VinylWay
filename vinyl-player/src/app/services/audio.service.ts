@@ -1,4 +1,5 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { TrackStorageService } from './track-storage.service';
 import { clamp, normalizeAngleDelta } from '../utils/math.utils';
 import { formatTime } from '../utils/format.utils';
 import {
@@ -15,6 +16,8 @@ export { PITCH_RANGE_PERCENT } from './audio.constants';
 
 @Injectable({ providedIn: 'root' })
 export class AudioService {
+  private readonly trackStorage = inject(TrackStorageService);
+  private loadVersion = 0;
   // ── Internal mutable state for the audio processor ──────────────────────
   private readonly _s: InternalState = {
     audioContext: null,
@@ -62,6 +65,8 @@ export class AudioService {
   readonly trackStatus = this._trackStatus.asReadonly();
   readonly playhead = this._playhead.asReadonly();
   readonly visualRotation = this._visualRotation.asReadonly();
+  readonly isLooping = signal(false);
+  readonly isReversed = signal(false);
 
   readonly duration = computed(() => this._buffer()?.duration ?? 0);
   readonly progress = computed(() => {
@@ -87,6 +92,17 @@ export class AudioService {
     this._startAnimationLoop();
     // iOS unlock fallback: first touch anywhere creates the AudioContext synchronously
     document.addEventListener('touchstart', () => this.unlockAudioSync(), { once: true });
+    void this.restoreTrack();
+  }
+
+  private async restoreTrack(): Promise<void> {
+    const file = await this.trackStorage.read();
+    if (this.loadVersion !== 0) return;
+    if (file) {
+      await this.loadTrack(file);
+      if (this._buffer() || Number(this.loadVersion) !== 1) return;
+    }
+    await this.loadDemoTrack();
   }
 
   // ── Animation loop ───────────────────────────────────────────────────────
@@ -172,7 +188,15 @@ export class AudioService {
 
       for (let i = 0; i < outL.length; i++) {
         speed += step;
-        if ((ph <= 0 && speed < 0) || (ph >= duration && speed > 0)) speed = 0;
+        if ((ph <= 0 && speed < 0) || (ph >= duration && speed > 0)) {
+          if (this.isLooping() && s.isPlaying && !s.isDragging) {
+            const offset = speed < 0 ? duration : -duration;
+            ph += offset;
+            s.lastVisualPlayhead += offset;
+          } else {
+            speed = 0;
+          }
+        }
 
         if (Math.abs(speed) <= 0.0001 || ph < 0 || ph > duration) {
           outL[i] = outR[i] = 0;
@@ -200,7 +224,9 @@ export class AudioService {
         ph = clamp(ph + speed / ctx.sampleRate, 0, duration);
       }
 
-      if (ph >= duration && s.targetSpeed > 0.001 && !s.isDragging) {
+      const reachedBoundary =
+        (ph >= duration && s.targetSpeed > 0.001) || (ph <= 0 && s.targetSpeed < -0.001);
+      if (reachedBoundary && !this.isLooping() && !s.isDragging) {
         s.isPlaying = false;
         s.targetSpeed = 0;
         speed = 0;
@@ -263,19 +289,24 @@ export class AudioService {
   }
 
   async loadTrack(file: File): Promise<void> {
+    const version = ++this.loadVersion;
     this._trackName.set('Загрузка...');
     this._trackStatus.set('Декодирование аудио');
     try {
-      await this.ensureAudioGraph();
+      // Decoding works while suspended; playback is unlocked by a user gesture.
+      if (!this._s.audioContext) this._createAudioGraph();
       const bytes = await file.arrayBuffer();
       const decoded = await this._s.audioContext!.decodeAudioData(bytes.slice(0));
+      if (version !== this.loadVersion) return;
       this._applyBuffer(
         decoded,
         file.name,
         'Трек загружен, готов к воспроизведению',
         `file:${file.name}:${file.size}:${file.lastModified}`,
       );
+      this.trackStorage.save(file);
     } catch (err) {
+      if (version !== this.loadVersion) return;
       console.error(err);
       this._s.buffer = null;
       this._s.isPlaying = false;
@@ -290,24 +321,35 @@ export class AudioService {
   }
 
   async loadDemoTrack(): Promise<void> {
+    const version = ++this.loadVersion;
     this._trackName.set('Загрузка демо...');
     this._trackStatus.set('Загрузка scratch_tool.mp3');
     try {
-      await this.ensureAudioGraph();
+      if (!this._s.audioContext) this._createAudioGraph();
       const ctx = this._s.audioContext!;
 
       if (this._s.demoBuffer) {
-        this._applyBuffer(this._s.demoBuffer, 'scratch_tool.mp3', 'Демо-трек готов', 'demo:scratch_tool.mp3');
+        this._applyBuffer(
+          this._s.demoBuffer,
+          'scratch_tool.mp3',
+          'Демо-трек готов',
+          'demo:scratch_tool.mp3',
+        );
+        this.trackStorage.save(null);
         return;
       }
 
       const response = await fetch('scratch_tool.mp3');
+      if (!response.ok) throw new Error('Не удалось загрузить дефолтовый трек');
       const bytes = await response.arrayBuffer();
       const decoded = await ctx.decodeAudioData(bytes);
+      if (version !== this.loadVersion) return;
 
       this._s.demoBuffer = decoded;
       this._applyBuffer(decoded, 'scratch_tool.mp3', 'Демо-трек готов', 'demo:scratch_tool.mp3');
+      this.trackStorage.save(null);
     } catch (err) {
+      if (version !== this.loadVersion) return;
       console.error(err);
       this._trackName.set('Ошибка демо');
       this._trackStatus.set('Не удалось загрузить демо-трек');
@@ -316,7 +358,31 @@ export class AudioService {
 
   // ── Playback controls ────────────────────────────────────────────────────
   private _baseSpeed(): number {
-    return 1 + this._s.pitchPercent / 100;
+    return (1 + this._s.pitchPercent / 100) * (this.isReversed() ? -1 : 1);
+  }
+
+  toggleLoop(): void {
+    this.isLooping.update((value) => !value);
+  }
+
+  toggleReverse(): void {
+    this.isReversed.update((value) => !value);
+    const s = this._s;
+    if (s.isPlaying && !s.isDragging) {
+      this.preparePlaybackPosition();
+      s.targetSpeed = this._baseSpeed();
+    }
+  }
+
+  private preparePlaybackPosition(): void {
+    const s = this._s;
+    const duration = s.buffer?.duration ?? 0;
+    if ((!this.isReversed() && s.playhead >= duration) || (this.isReversed() && s.playhead <= 0)) {
+      s.playhead = this.isReversed() ? Math.max(0, duration - 1 / s.buffer!.sampleRate) : 0;
+      s.lastVisualPlayhead = s.playhead;
+      this._playhead.set(s.playhead);
+      this._scheduleSmoothing();
+    }
   }
 
   private _scheduleSmoothing(): void {
@@ -329,11 +395,7 @@ export class AudioService {
 
     await this.ensureAudioGraph();
 
-    if (!s.isPlaying && s.playhead >= (s.buffer?.duration ?? 0)) {
-      s.playhead = 0;
-      s.lastVisualPlayhead = 0;
-      this._scheduleSmoothing();
-    }
+    if (!s.isPlaying) this.preparePlaybackPosition();
 
     s.isPlaying = !s.isPlaying;
     if (!s.isDragging) s.targetSpeed = s.isPlaying ? this._baseSpeed() : 0;

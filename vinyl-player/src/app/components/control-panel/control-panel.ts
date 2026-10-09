@@ -15,17 +15,6 @@ export class ControlPanelComponent {
   protected readonly cues = inject(CueService);
   protected readonly formatTime = formatTime;
 
-  async onFileChange(event: Event): Promise<void> {
-    const [file] = (event.target as HTMLInputElement).files ?? [];
-    if (!file) return;
-    await this.audio.loadTrack(file);
-  }
-
-  async loadDemo(): Promise<void> {
-    this.audio.unlockAudioSync();
-    await this.audio.loadDemoTrack();
-  }
-
   async togglePlay(): Promise<void> {
     this.audio.unlockAudioSync();
     try {

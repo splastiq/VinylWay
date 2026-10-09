@@ -3,7 +3,6 @@ import {
   ElementRef,
   ViewChild,
   inject,
-  signal,
   input,
   computed,
   ChangeDetectionStrategy,
@@ -25,8 +24,8 @@ export class PitchPanelComponent {
 
   protected readonly wrapperClass = computed(() =>
     this.layout() === 'bottom'
-      ? 'pitch-panel--horizontal flex items-center gap-4 px-4 py-[0.6rem] rounded-[0.8rem] bg-black/[0.18] border border-white/[0.06] text-[rgba(244,239,229,0.72)]'
-      : 'grid justify-items-center gap-[0.85rem] text-[rgba(244,239,229,0.72)]',
+      ? 'group is-horizontal flex items-center gap-4 px-4 py-[0.6rem] rounded-[0.8rem] bg-black/5 dark:bg-black/[0.18] border border-black/10 dark:border-white/[0.06] text-slate-600 dark:text-[rgba(244,239,229,0.72)]'
+      : 'group grid justify-items-center gap-[0.85rem] text-slate-600 dark:text-[rgba(244,239,229,0.72)]',
   );
 
   protected readonly sliderWrapClass = computed(() =>

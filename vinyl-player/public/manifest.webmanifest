@@ -1,11 +1,11 @@
 {
-  "name": "Vinyl Touch Player",
-  "short_name": "Vinyl",
+  "name": "VINYL WAY",
+  "short_name": "VINYL WAY",
   "description": "Scratch-capable vinyl player with pitch control",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#08111f",
-  "theme_color": "#ff7b3d",
+  "background_color": "#282828",
+  "theme_color": "#282828",
   "scope": "./",
   "start_url": "./",
   "icons": [

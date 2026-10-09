@@ -1,17 +1,50 @@
 <div class="grid gap-2">
-  <div class="flex justify-between text-[rgba(244,239,229,0.72)] [font-variant-numeric:tabular-nums] text-sm">
+  <div
+    class="flex justify-between text-slate-600 dark:text-[rgba(244,239,229,0.72)] [font-variant-numeric:tabular-nums] text-sm"
+  >
     <span>{{ audio.currentTimeText() }}</span>
     <span>{{ audio.durationText() }}</span>
   </div>
-  <div
-    #wave
-    [class]="audio.buffer()
-      ? 'relative rounded-[0.6rem] overflow-hidden bg-black/[0.22] border border-white/[0.06] min-h-[64px] cursor-pointer transition-[border-color] duration-[160ms] hover:border-[rgba(255,123,61,0.3)]'
-      : 'relative rounded-[0.6rem] overflow-hidden bg-black/[0.22] border border-white/[0.06] min-h-[64px] flex items-center justify-center'"
-    (click)="seek($event)"
-  >
-    @if (!audio.buffer()) {
-      <span class="text-[rgba(244,239,229,0.72)] text-[0.82rem] opacity-55 pointer-events-none">Загрузите трек</span>
+  <div class="relative">
+    <div
+      #wave
+      [class]="
+        audio.buffer()
+          ? 'relative rounded-[0.6rem] overflow-hidden bg-black/5 dark:bg-black/[0.22] border border-black/10 dark:border-white/[0.06] min-h-[64px] cursor-pointer transition-[border-color] duration-[160ms] hover:border-[rgba(255,123,61,0.3)]'
+          : 'relative rounded-[0.6rem] overflow-hidden bg-black/5 dark:bg-black/[0.22] border border-black/10 dark:border-white/[0.06] min-h-[64px] flex items-center justify-center'
+      "
+      (click)="seek($event)"
+    >
+      @if (!audio.buffer()) {
+        <span
+          class="text-slate-600 dark:text-[rgba(244,239,229,0.72)] text-[0.82rem] opacity-55 pointer-events-none"
+          >Загрузите трек</span
+        >
+      }
+    </div>
+    @if (audio.buffer() && audio.duration() > 0) {
+      <div
+        class="absolute inset-0 pointer-events-none overflow-hidden rounded-[0.6rem]"
+        aria-hidden="true"
+      >
+        @for (index of cues.indices; track index) {
+          @let cueTime = cues.times()[index];
+          @if (cueTime != null) {
+            <div
+              class="absolute inset-y-0 w-[2px] bg-current -translate-x-1/2 shadow-[0_0_6px_currentColor]"
+              [style.left.%]="(100 * cueTime) / audio.duration()"
+              [style.color]="cues.colors[index]"
+            >
+              <span
+                class="absolute top-[2px] left-0 min-w-4 py-px px-1 rounded-r text-[#08111f] text-[10px] font-bold"
+                [style.background-color]="cues.colors[index]"
+                [class.-translate-x-full]="cueTime / audio.duration() > 0.9"
+                >{{ index + 1 }}</span
+              >
+            </div>
+          }
+        }
+      </div>
     }
   </div>
 </div>

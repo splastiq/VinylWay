@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 import WaveSurfer from 'wavesurfer.js';
 import { AudioService } from '../../services/audio.service';
+import { CueService } from '../../services/cue.service';
+import { PreferencesService } from '../../services/preferences.service';
 
 @Component({
   selector: 'app-waveform',
@@ -18,6 +20,8 @@ import { AudioService } from '../../services/audio.service';
 })
 export class WaveformComponent implements OnDestroy {
   protected readonly audio = inject(AudioService);
+  protected readonly cues = inject(CueService);
+  private readonly preferences = inject(PreferencesService);
   private readonly waveEl = viewChild.required<ElementRef<HTMLDivElement>>('wave');
   private ws: WaveSurfer | null = null;
   private wsLoaded = false;
@@ -25,6 +29,7 @@ export class WaveformComponent implements OnDestroy {
   private loadBuffer(buf: AudioBuffer): void {
     if (!this.ws) return;
     this.wsLoaded = false;
+    this.ws.setTime(0);
     const channelData: Float32Array[] = Array.from({ length: buf.numberOfChannels }, (_, i) =>
       buf.getChannelData(i),
     );
@@ -35,7 +40,7 @@ export class WaveformComponent implements OnDestroy {
     afterNextRender(() => {
       this.ws = WaveSurfer.create({
         container: this.waveEl().nativeElement,
-        waveColor: 'rgba(255, 255, 255, 0.18)',
+        waveColor: this.preferences.isDark() ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.35)',
         progressColor: '#ff7b3d',
         cursorColor: 'rgba(255, 153, 88, 0.85)',
         cursorWidth: 2,
@@ -49,10 +54,16 @@ export class WaveformComponent implements OnDestroy {
 
       this.ws.on('ready', () => {
         this.wsLoaded = true;
+        this.ws?.setTime(this.audio.playhead());
       });
 
       const buf = this.audio.buffer();
       if (buf) this.loadBuffer(buf);
+    });
+
+    effect(() => {
+      const dark = this.preferences.isDark();
+      this.ws?.setOptions({ waveColor: dark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.35)' });
     });
 
     effect(() => {

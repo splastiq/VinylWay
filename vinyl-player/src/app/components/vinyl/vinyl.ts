@@ -6,8 +6,9 @@ import { AudioService } from '../../services/audio.service';
   templateUrl: './vinyl.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   host: {
-    class: 'vinyl',
-    'touch-action': 'none',
+    class:
+      'outline outline-2 -outline-offset-2 outline-neutral-500/50 dark:outline-neutral-400/50 ' +
+      'relative w-[var(--disc-size)] h-[var(--disc-size)] portrait:shrink-0 border-0 p-0 rounded-full cursor-grab touch-none select-none [background:radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.12),transparent_12%),repeating-radial-gradient(circle_at_center,rgba(255,255,255,0.04)_0_2px,rgba(0,0,0,0.16)_2px_4px),radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.18),transparent_16%),radial-gradient(circle_at_center,#191919_0_33%,#0c0c0c_62%,#020202_100%)] shadow-[inset_0_0_0_2px_rgba(255,255,255,0.04),inset_0_-18px_32px_rgba(0,0,0,0.42),0_24px_54px_rgba(0,0,0,0.42)] transition-shadow duration-[160ms] active:cursor-grabbing [&.is-touching]:cursor-grabbing active:shadow-[inset_0_0_0_2px_rgba(255,255,255,0.04),inset_0_-18px_32px_rgba(0,0,0,0.42),0_30px_70px_rgba(255,123,61,0.18)] [&.is-touching]:shadow-[inset_0_0_0_2px_rgba(255,255,255,0.04),inset_0_-18px_32px_rgba(0,0,0,0.42),0_30px_70px_rgba(255,123,61,0.18)]',
     '[class.is-touching]': 'audio.isDragging()',
     '[style.transform]': '"rotate(" + audio.visualRotation() + "deg)"',
     '(pointerdown)': 'onPointerDown($event)',

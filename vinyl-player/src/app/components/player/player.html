@@ -1,30 +1,113 @@
-<main class="player-main min-h-screen grid place-items-center py-6 px-5 select-none">
+<main
+  class="h-[100dvh] overflow-x-hidden overflow-y-auto overscroll-none touch-pan-y deck:px-5 deck:py-6 text-slate-900 dark:text-[#f4efe5] select-none [--disc-size:min(calc(100vw_-_2rem),420px)] [--pitch-track-h:var(--disc-size)] deck:[--disc-size:min(38vw,60vh,26rem)]"
+>
   <section
-    class="w-full max-w-[1100px] p-5 deck:p-8 rounded-[2rem] max-[540px]:rounded-[1.5rem] border border-white/[0.08] backdrop-blur-[14px] [background:linear-gradient(145deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02)),rgba(10,18,32,0.82)] shadow-[0_24px_80px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)]"
+    class="mx-auto min-h-[100dvh] w-full bg-white/80 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur-[14px] dark:bg-neutral-950/70 deck:min-h-0 deck:max-w-[1100px] deck:rounded-3xl deck:border deck:border-black/10 deck:p-6 deck:shadow-xl deck:dark:border-white/10"
   >
-    <div class="player-layout">
-      <!-- Vinyl column (top in portrait, left in landscape) -->
-      <div class="flex flex-col gap-5">
-        <div class="vinyl-area relative grid place-items-center min-h-[var(--disc-size)]">
-          <div class="turntable-glow" aria-hidden="true"></div>
-          <div class="relative z-10 flex items-center justify-center w-full gap-[clamp(1rem,2vw,1.75rem)]">
+    <header
+      class="relative mb-5 flex items-center justify-between border-b border-black/10 pb-4 dark:border-white/10"
+    >
+      <h1 class="text-lg font-bold tracking-[0.18em]">VINYL WAY</h1>
+      <button
+        type="button"
+        class="flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-black/5 hover:bg-black/10 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
+        aria-label="Настройки"
+        aria-controls="player-menu"
+        [attr.aria-expanded]="menuOpen()"
+        (click)="toggleMenu()"
+      >
+        <i
+          class="bi"
+          [class.bi-list]="!menuOpen()"
+          [class.bi-x-lg]="menuOpen()"
+          aria-hidden="true"
+        ></i>
+      </button>
+      @if (menuOpen()) {
+        <button
+          type="button"
+          class="fixed inset-0 z-20 cursor-default"
+          tabindex="-1"
+          aria-label="Закрыть настройки"
+          (click)="menuOpen.set(false)"
+        ></button>
+        <div
+          id="player-menu"
+          class="absolute right-0 top-full z-30 mt-2 w-[min(280px,calc(100vw-4rem))] rounded-2xl border border-black/10 bg-white p-4 shadow-xl dark:border-white/10 dark:bg-neutral-900"
+        >
+          <div class="mb-3 grid gap-2 border-b border-black/10 pb-3 dark:border-white/10">
+            <label
+              class="relative flex min-h-11 cursor-pointer items-center gap-3 overflow-hidden rounded-lg bg-black/5 px-3 text-sm dark:bg-white/5"
+            >
+              <i class="bi bi-folder2-open" aria-hidden="true"></i> Загрузить трек
+              <input
+                class="absolute inset-0 cursor-pointer opacity-0"
+                type="file"
+                accept="audio/*"
+                aria-label="Загрузить трек"
+                (change)="onFileChange($event)"
+              />
+            </label>
             <button
-              app-vinyl
               type="button"
-              aria-label="Виниловая пластинка для скретча"
-            ></button>
-            @if (pitchLayout() === 'side') {
-              <app-pitch-panel [layout]="'side'" />
-            }
+              class="flex min-h-11 items-center gap-3 rounded-lg bg-black/5 px-3 text-sm dark:bg-white/5"
+              (click)="loadDemo()"
+            >
+              <i class="bi bi-music-note-beamed" aria-hidden="true"></i> Дефолтовый трек
+            </button>
           </div>
+          <fieldset>
+            <legend class="mb-2 text-sm font-bold">Тема</legend>
+            @for (theme of themes; track theme.value) {
+              <label
+                class="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-black/5 dark:hover:bg-white/5"
+              >
+                <input
+                  type="radio"
+                  name="theme"
+                  class="accent-orange-500"
+                  [value]="theme.value"
+                  [checked]="preferences.theme() === theme.value"
+                  (change)="preferences.setTheme(theme.value)"
+                />
+                {{ theme.label }}
+              </label>
+            }
+          </fieldset>
+          <label
+            class="mt-3 flex cursor-pointer items-center justify-between gap-4 border-t border-black/10 pt-3 text-sm dark:border-white/10"
+          >
+            Панель питча
+            <input
+              type="checkbox"
+              role="switch"
+              class="peer sr-only"
+              [checked]="preferences.showPitch()"
+              (change)="preferences.togglePitch()"
+            />
+            <span
+              class="relative h-6 w-11 shrink-0 rounded-full bg-slate-300 transition-colors after:absolute after:left-1 after:top-1 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-orange-500 peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-orange-500"
+              aria-hidden="true"
+            ></span>
+          </label>
         </div>
-        @if (pitchLayout() === 'bottom') {
-          <app-pitch-panel [layout]="'bottom'" />
-        }
+      }
+    </header>
+    <app-control-panel>
+      <div
+        vinyl
+        class="relative grid w-full min-w-0 place-items-center deck:col-start-1 deck:row-start-1 deck:row-span-4"
+      >
+        <button
+          app-vinyl
+          class="max-[920px]:!w-full max-[920px]:!h-auto aspect-square"
+          type="button"
+          aria-label="Виниловая пластинка для скретча"
+        ></button>
       </div>
-
-      <!-- Controls column (bottom in portrait, right in landscape) -->
-      <app-control-panel />
-    </div>
+      @if (preferences.showPitch()) {
+        <app-pitch-panel pitch class="block min-w-0 deck:col-start-2" layout="bottom" />
+      }
+    </app-control-panel>
   </section>
 </main>

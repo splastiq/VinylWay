@@ -19,6 +19,7 @@ export class CueService {
   private readonly _times = signal<CueTimes>(EMPTY_CUES);
   readonly times = this._times.asReadonly();
   readonly indices = [0, 1, 2, 3] as const;
+  readonly colors = ['#ff7b68', '#59caff', '#ffd166', '#65dda4'] as const;
 
   constructor() {
     effect(() => {
