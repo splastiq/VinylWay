@@ -12,6 +12,9 @@ import { AudioService } from '../../services/audio.service';
     '[class.is-touching]': 'audio.isDragging()',
     '[style.transform]': '"rotate(" + audio.visualRotation() + "deg)"',
     '(pointerdown)': 'onPointerDown($event)',
+    '(touchstart)': 'audio.unlockAudioSync()',
+    '(touchend)': 'audio.unlockAudioSync()',
+    '(click)': 'audio.unlockAudioSync()',
     '(pointermove)': 'onPointerMove($event)',
     '(pointerup)': 'onPointerUp($event)',
     '(pointercancel)': 'onPointerUp($event)',
@@ -39,11 +42,14 @@ export class VinylComponent {
   }
 
   onPointerMove(event: PointerEvent): void {
+    if (!this.audio.isDragging()) return;
+    this.audio.unlockAudioSync();
     const { angle, radius } = this.pointerAngle(event);
     this.audio.updateDrag(event.pointerId, angle, radius);
   }
 
   onPointerUp(event: PointerEvent): void {
+    this.audio.unlockAudioSync();
     const el = this.elRef.nativeElement;
     if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
     this.audio.endDrag(event.pointerId);

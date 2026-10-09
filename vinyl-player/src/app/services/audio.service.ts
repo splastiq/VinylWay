@@ -18,6 +18,7 @@ export { PITCH_RANGE_PERCENT } from './audio.constants';
 export class AudioService {
   private readonly trackStorage = inject(TrackStorageService);
   private loadVersion = 0;
+  private decoder: OfflineAudioContext | null = null;
   // ── Internal mutable state for the audio processor ──────────────────────
   private readonly _s: InternalState = {
     audioContext: null,
@@ -67,6 +68,7 @@ export class AudioService {
   readonly visualRotation = this._visualRotation.asReadonly();
   readonly isLooping = signal(false);
   readonly isReversed = signal(false);
+  readonly audioReady = signal(false);
 
   readonly duration = computed(() => this._buffer()?.duration ?? 0);
   readonly progress = computed(() => {
@@ -141,10 +143,19 @@ export class AudioService {
    */
   unlockAudioSync(): void {
     if (!this._s.audioContext) this._createAudioGraph();
-    // Intentionally not awaited — iOS only needs the call to happen
-    // synchronously within the gesture; the Promise resolves on its own.
-    if (this._s.audioContext!.state === 'suspended') {
-      this._s.audioContext!.resume().catch(() => {});
+    const context = this._s.audioContext!;
+    this.audioReady.set(context.state === 'running');
+    if (context.state !== 'running' && context.state !== 'closed') {
+      // Start a silent source inside the gesture, including when the context
+      // was created earlier for automatic track decoding on iOS.
+      const source = context.createBufferSource();
+      source.buffer = context.createBuffer(1, 1, context.sampleRate);
+      source.connect(context.destination);
+      source.onended = () => source.disconnect();
+      source.start();
+      void context.resume().catch(() => {
+        this._trackStatus.set('Коснитесь пластинки ещё раз для запуска аудио');
+      });
     }
   }
 
@@ -162,7 +173,7 @@ export class AudioService {
     } catch {
       ctx = new AudioContextClass();
     }
-    const processor = ctx.createScriptProcessor(1024, 0, 2);
+    const processor = ctx.createScriptProcessor(1024, 1, 2);
     const masterGain = ctx.createGain();
     const s = this._s;
 
@@ -251,6 +262,8 @@ export class AudioService {
     masterGain.connect(ctx.destination);
 
     s.audioContext = ctx;
+    ctx.onstatechange = () => this.audioReady.set(ctx.state === 'running');
+    this.audioReady.set(ctx.state === 'running');
     s.processor = processor;
     s.masterGain = masterGain;
   }
@@ -263,6 +276,12 @@ export class AudioService {
   }
 
   // ── Track loading ────────────────────────────────────────────────────────
+  private decodeTrack(bytes: ArrayBuffer): Promise<AudioBuffer> {
+    // Offline decoding does not open the audio output before the first gesture.
+    this.decoder ??= new OfflineAudioContext(2, 1, 44100);
+    return this.decoder.decodeAudioData(bytes);
+  }
+
   private _applyBuffer(buffer: AudioBuffer, name: string, status: string, trackId: string): void {
     const s = this._s;
     s.buffer = buffer;
@@ -293,10 +312,8 @@ export class AudioService {
     this._trackName.set('Загрузка...');
     this._trackStatus.set('Декодирование аудио');
     try {
-      // Decoding works while suspended; playback is unlocked by a user gesture.
-      if (!this._s.audioContext) this._createAudioGraph();
       const bytes = await file.arrayBuffer();
-      const decoded = await this._s.audioContext!.decodeAudioData(bytes.slice(0));
+      const decoded = await this.decodeTrack(bytes);
       if (version !== this.loadVersion) return;
       this._applyBuffer(
         decoded,
@@ -325,9 +342,6 @@ export class AudioService {
     this._trackName.set('Загрузка демо...');
     this._trackStatus.set('Загрузка scratch_tool.mp3');
     try {
-      if (!this._s.audioContext) this._createAudioGraph();
-      const ctx = this._s.audioContext!;
-
       if (this._s.demoBuffer) {
         this._applyBuffer(
           this._s.demoBuffer,
@@ -342,7 +356,7 @@ export class AudioService {
       const response = await fetch('scratch_tool.mp3');
       if (!response.ok) throw new Error('Не удалось загрузить дефолтовый трек');
       const bytes = await response.arrayBuffer();
-      const decoded = await ctx.decodeAudioData(bytes);
+      const decoded = await this.decodeTrack(bytes);
       if (version !== this.loadVersion) return;
 
       this._s.demoBuffer = decoded;
