@@ -3,7 +3,7 @@
   aria-hidden="true"
 ></span>
 <span
-  class="absolute inset-[34%] grid place-items-center rounded-full [background:_radial-gradient(circle_at_30%_25%,_rgba(255,_255,_255,_0.25),_transparent_18%),_linear-gradient(145deg,_#b1c3cc,_#7f9ba9_52%,_#536c79)] [box-shadow:_inset_0_1px_0_rgba(255,_255,_255,_0.45),_inset_0_-10px_18px_rgba(0,_0,_0,_0.26)]"
+  class="absolute inset-[34%] grid place-items-center rounded-full bg-[#7f9ba9]"
   aria-hidden="true"
 >
   <span
@@ -13,3 +13,9 @@
     class="w-4 h-4 rounded-full [background:_linear-gradient(180deg,_#f7f3eb,_#bcb2a2)] [box-shadow:_0_0_0_0.34rem_rgba(19,_19,_19,_0.7),_0_0_0_0.5rem_rgba(255,_255,_255,_0.06)]"
   ></span>
 </span>
+@if (preferences.showSticker()) {
+  <span
+    class="pointer-events-none absolute left-1/2 top-[5%] h-[15%] w-[3%] -translate-x-1/2 rounded-sm bg-[#e9e2d4]"
+    aria-hidden="true"
+  ></span>
+}

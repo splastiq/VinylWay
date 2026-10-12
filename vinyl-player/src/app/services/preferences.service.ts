@@ -5,7 +5,9 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 @Injectable({ providedIn: 'root' })
 export class PreferencesService implements OnDestroy {
   readonly theme = signal<ThemeMode>('system');
-  readonly showPitch = signal(true);
+  readonly showPitch = signal(false);
+  readonly showSticker = signal(false);
+  readonly cueCount = signal<4 | 8>(4);
   readonly isDark = signal(false);
   private readonly media = window.matchMedia('(prefers-color-scheme: dark)');
   private readonly onSystemChange = () => this.applyTheme();
@@ -14,7 +16,9 @@ export class PreferencesService implements OnDestroy {
     try {
       const theme = localStorage.getItem('vinyl-way-theme');
       if (theme === 'light' || theme === 'dark' || theme === 'system') this.theme.set(theme);
-      this.showPitch.set(localStorage.getItem('vinyl-way-pitch') !== 'hidden');
+      this.showPitch.set(localStorage.getItem('vinyl-way-pitch') === 'visible');
+      this.showSticker.set(localStorage.getItem('vinyl-way-sticker') === 'visible');
+      this.cueCount.set(localStorage.getItem('vinyl-way-cue-count') === '8' ? 8 : 4);
     } catch {
       /* Preferences also work without storage. */
     }
@@ -37,14 +41,33 @@ export class PreferencesService implements OnDestroy {
     } catch {}
   }
 
+  setCueCount(count: 4 | 8): void {
+    this.cueCount.set(count);
+    try {
+      localStorage.setItem('vinyl-way-cue-count', String(count));
+    } catch {}
+  }
+
   private applyTheme(): void {
     const dark = this.theme() === 'dark' || (this.theme() === 'system' && this.media.matches);
+    const background = dark ? '#282828' : '#f5f1e9';
     this.isDark.set(dark);
     document.documentElement.classList.toggle('dark', dark);
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+    // Safari uses the root canvas behind the status bar and home indicator.
+    // Tailwind's ancestor-based dark variant does not match the html element itself.
+    document.documentElement.style.backgroundColor = background;
+    document.body.style.backgroundColor = background;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', dark ? '#282828' : '#f5f1e9');
+      ?.setAttribute('content', background);
+  }
+
+  toggleSticker(): void {
+    this.showSticker.update((value) => !value);
+    try {
+      localStorage.setItem('vinyl-way-sticker', this.showSticker() ? 'visible' : 'hidden');
+    } catch {}
   }
 
   ngOnDestroy(): void {

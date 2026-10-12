@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { TrackStorageService } from './track-storage.service';
 import { clamp, normalizeAngleDelta } from '../utils/math.utils';
 import { formatTime } from '../utils/format.utils';
@@ -15,10 +15,12 @@ import { cubicSample } from './audio.helpers';
 export { PITCH_RANGE_PERCENT } from './audio.constants';
 
 @Injectable({ providedIn: 'root' })
-export class AudioService {
+export class AudioService implements OnDestroy {
   private readonly trackStorage = inject(TrackStorageService);
   private loadVersion = 0;
   private decoder: OfflineAudioContext | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly firstTouch = () => this.unlockAudioSync();
   // ── Internal mutable state for the audio processor ──────────────────────
   private readonly _s: InternalState = {
     audioContext: null,
@@ -91,9 +93,8 @@ export class AudioService {
   });
 
   constructor() {
-    this._startAnimationLoop();
     // iOS unlock fallback: first touch anywhere creates the AudioContext synchronously
-    document.addEventListener('touchstart', () => this.unlockAudioSync(), { once: true });
+    document.addEventListener('touchstart', this.firstTouch, { once: true });
     void this.restoreTrack();
   }
 
@@ -109,8 +110,10 @@ export class AudioService {
 
   // ── Animation loop ───────────────────────────────────────────────────────
   private _startAnimationLoop(): void {
+    if (this._s.rafId) return;
     const loop = () => {
       const s = this._s;
+      s.rafId = 0;
 
       if (s.isDragging) {
         const idle = (performance.now() - s.lastDragTime) / 1000;
@@ -130,9 +133,38 @@ export class AudioService {
       this._visualRotation.set(s.visualRotation);
       this._isDragging.set(s.isDragging);
 
-      s.rafId = requestAnimationFrame(loop);
+      if (s.isPlaying || s.isDragging || Math.abs(s.renderSpeed) > 0.0001) {
+        s.rafId = requestAnimationFrame(loop);
+      }
     };
     this._s.rafId = requestAnimationFrame(loop);
+  }
+
+  private scheduleIdleSuspend(): void {
+    if (this.idleTimer !== null) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
+    if (this._s.isPlaying || this._s.isDragging) return;
+
+    // Allow the speed ramp and the initial iOS unlock to finish before sleeping.
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      const s = this._s;
+      if (s.isPlaying || s.isDragging) return;
+      s.renderSpeed = 0;
+      if (s.audioContext?.state === 'running') {
+        void s.audioContext.suspend().catch(() => {});
+      }
+    }, 300);
+  }
+
+  ngOnDestroy(): void {
+    if (this.idleTimer !== null) clearTimeout(this.idleTimer);
+    cancelAnimationFrame(this._s.rafId);
+    document.removeEventListener('touchstart', this.firstTouch);
+    if (this._s.audioContext) {
+      this._s.audioContext.onstatechange = null;
+      void this._s.audioContext.close().catch(() => {});
+    }
   }
 
   // ── Audio graph ──────────────────────────────────────────────────────────
@@ -157,6 +189,7 @@ export class AudioService {
         this._trackStatus.set('Коснитесь пластинки ещё раз для запуска аудио');
       });
     }
+    this.scheduleIdleSuspend();
   }
 
   private _createAudioGraph(): void {
@@ -243,6 +276,7 @@ export class AudioService {
         speed = 0;
         this._isPlaying.set(false);
         this._trackStatus.set('Трек завершен');
+        this.scheduleIdleSuspend();
       }
 
       s.playhead = ph;
@@ -262,7 +296,15 @@ export class AudioService {
     masterGain.connect(ctx.destination);
 
     s.audioContext = ctx;
-    ctx.onstatechange = () => this.audioReady.set(ctx.state === 'running');
+    ctx.onstatechange = () => {
+      this.audioReady.set(ctx.state === 'running');
+      // A new gesture can arrive while the previous suspend promise is pending.
+      if (ctx.state === 'suspended' && (s.isPlaying || s.isDragging)) {
+        void ctx.resume().catch(() => {});
+      } else if (ctx.state === 'running') {
+        this.scheduleIdleSuspend();
+      }
+    };
     this.audioReady.set(ctx.state === 'running');
     s.processor = processor;
     s.masterGain = masterGain;
@@ -305,6 +347,7 @@ export class AudioService {
     this._trackName.set(name);
     this._trackId.set(trackId);
     this._trackStatus.set(status);
+    this.scheduleIdleSuspend();
   }
 
   async loadTrack(file: File): Promise<void> {
@@ -334,6 +377,7 @@ export class AudioService {
       this._trackId.set(null);
       this._trackName.set('Ошибка загрузки');
       this._trackStatus.set('Не удалось декодировать этот файл');
+      this.scheduleIdleSuspend();
     }
   }
 
@@ -416,6 +460,8 @@ export class AudioService {
 
     this._isPlaying.set(s.isPlaying);
     this._trackStatus.set(s.isPlaying ? 'Воспроизведение' : 'Пауза');
+    this._startAnimationLoop();
+    this.scheduleIdleSuspend();
   }
 
   seekTo(time: number): void {
@@ -501,6 +547,8 @@ export class AudioService {
 
     this._isDragging.set(true);
     this._trackStatus.set('Ручное управление пластинкой');
+    this._startAnimationLoop();
+    this.scheduleIdleSuspend();
     return true;
   }
 
@@ -546,5 +594,6 @@ export class AudioService {
     this._isDragging.set(false);
     this._isPlaying.set(s.isPlaying);
     this._trackStatus.set(s.isPlaying ? 'Воспроизведение' : 'Пауза');
+    this.scheduleIdleSuspend();
   }
 }

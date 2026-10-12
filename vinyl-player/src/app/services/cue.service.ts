@@ -1,10 +1,11 @@
-import { Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AudioService } from './audio.service';
+import { PreferencesService } from './preferences.service';
 
-export const CUE_COUNT = 4;
-export type CueTimes = [number | null, number | null, number | null, number | null];
+export const CUE_COUNT = 8;
+export type CueTimes = (number | null)[];
 
-const EMPTY_CUES: CueTimes = [null, null, null, null];
+const EMPTY_CUES: CueTimes = Array(CUE_COUNT).fill(null);
 const DB_NAME = 'vinyl-player';
 const STORE_NAME = 'cues';
 const HOLD_MS = 550;
@@ -12,14 +13,26 @@ const HOLD_MS = 550;
 @Injectable({ providedIn: 'root' })
 export class CueService {
   private readonly audio = inject(AudioService);
+  private readonly preferences = inject(PreferencesService);
   private dbPromise: Promise<IDBDatabase> | null = null;
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
   private suppressClick = false;
 
   private readonly _times = signal<CueTimes>(EMPTY_CUES);
   readonly times = this._times.asReadonly();
-  readonly indices = [0, 1, 2, 3] as const;
-  readonly colors = ['#ff7b68', '#59caff', '#ffd166', '#65dda4'] as const;
+  readonly indices = computed(() =>
+    Array.from({ length: this.preferences.cueCount() }, (_, i) => i),
+  );
+  readonly colors = [
+    '#ff7b68',
+    '#59caff',
+    '#ffd166',
+    '#65dda4',
+    '#c49bff',
+    '#f48fc5',
+    '#ffad56',
+    '#8bb5ab',
+  ] as const;
 
   constructor() {
     effect(() => {

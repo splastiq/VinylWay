@@ -46,8 +46,8 @@ export class WaveformComponent implements OnDestroy {
         cursorWidth: 2,
         height: 64,
         barWidth: 2,
-        barGap: 1,
-        barRadius: 2,
+        barGap: 0,
+        barRadius: 0,
         interact: false,
         normalize: true,
       });
