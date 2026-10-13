@@ -8,7 +8,6 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { AudioService } from '../../services/audio.service';
-import { PITCH_RANGE_PERCENT } from '../../services/audio.constants';
 
 @Component({
   selector: 'app-pitch-panel',
@@ -17,7 +16,7 @@ import { PITCH_RANGE_PERCENT } from '../../services/audio.constants';
 })
 export class PitchPanelComponent {
   protected readonly audio = inject(AudioService);
-  readonly pitchRange = PITCH_RANGE_PERCENT;
+  readonly pitchRange = this.audio.pitchRange;
   readonly layout = input<'side' | 'bottom'>('side');
 
   @ViewChild('pitchTrack') private trackRef!: ElementRef<HTMLElement>;
@@ -111,11 +110,11 @@ export class PitchPanelComponent {
         break;
       case 'Home':
         event.preventDefault();
-        this.audio.setPitchPercent(-this.pitchRange);
+        this.audio.setPitchPercent(-this.pitchRange());
         break;
       case 'End':
         event.preventDefault();
-        this.audio.setPitchPercent(this.pitchRange);
+        this.audio.setPitchPercent(this.pitchRange());
         break;
       case '0':
         event.preventDefault();

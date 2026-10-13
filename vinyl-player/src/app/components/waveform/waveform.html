@@ -8,7 +8,7 @@
   <div
     class="relative overflow-hidden rounded-[0.6rem] border border-black/10 bg-black/5 dark:border-white/[0.06] dark:bg-black/[0.22]"
     [class.cursor-pointer]="audio.buffer()"
-    (click)="seek($event)"
+    [style.touch-action]="'none'"
   >
     <div
       class="relative origin-left"
@@ -27,7 +27,7 @@
               [style.color]="cues.colors[index]"
             >
               <span
-                class="absolute top-[2px] left-0 min-w-4 rounded-r px-1 py-px text-[10px] font-bold text-[#08111f]"
+                class="absolute top-[2px] left-0 min-w-4 px-1 py-px text-[10px] font-bold text-[#08111f]"
                 [style.background-color]="cues.colors[index]"
                 [class.-translate-x-full]="positionPercent(cueTime) > 90"
                 >{{ index + 1 }}</span
@@ -44,7 +44,7 @@
     @if (!audio.buffer()) {
       <span
         class="pointer-events-none absolute inset-0 flex items-center justify-center text-[0.82rem] text-slate-600 opacity-55 dark:text-[rgba(244,239,229,0.72)]"
-        >Загрузите трек</span
+        >Load a track</span
       >
     }
   </div>

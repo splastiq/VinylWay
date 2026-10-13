@@ -13,21 +13,24 @@
         [disabled]="!audio.buffer()"
         [attr.title]="
           cueTime == null
-            ? 'Поставить метку QUE ' + (index + 1)
-            : 'Перейти к QUE ' + (index + 1) + '. Удерживайте, чтобы удалить'
+            ? 'Set CUE ' + (index + 1)
+            : 'Jump to CUE ' + (index + 1) + '. Hold to delete'
         "
         [attr.aria-label]="
           cueTime == null
-            ? 'QUE ' + (index + 1) + ', метка не задана'
-            : 'QUE ' + (index + 1) + ', ' + formatTime(cueTime)
+            ? 'CUE ' + (index + 1) + ', not set'
+            : 'CUE ' + (index + 1) + ', ' + formatTime(cueTime)
         "
         (pointerdown)="cues.onPointerDown(index)"
         (pointerup)="cues.onPointerUp()"
         (pointercancel)="cues.onPointerUp()"
+        (lostpointercapture)="cues.onPointerUp()"
         (contextmenu)="cues.onContextMenu($event, index)"
-        (click)="cues.press(index)"
+        appPointerAction
+        [activateOnRelease]="true"
+        (activated)="activateCue(index)"
       >
-        <span>QUE {{ index + 1 }}</span>
+        <span>CUE {{ index + 1 }}</span>
         <span class="text-[0.68rem] font-medium opacity-70 [font-variant-numeric:tabular-nums]">
           {{ cueTime == null ? '—' : formatTime(cueTime) }}
         </span>
@@ -39,27 +42,29 @@
     <button
       class="min-h-[3.2rem] px-2 py-[0.8rem] rounded-full border-0 [background:linear-gradient(135deg,#ff9958,#ff7b3d)] text-[#1c0d06] transition-[transform,background,opacity] duration-[140ms] disabled:opacity-[0.42] disabled:cursor-not-allowed enabled:hover:-translate-y-px"
       type="button"
-      [attr.aria-label]="audio.isPlaying() ? 'Пауза' : 'Воспроизвести'"
+      [attr.aria-label]="audio.isPlaying() ? 'Pause' : 'Play'"
       [disabled]="!audio.buffer()"
-      (click)="togglePlay()"
+      appPointerAction
+      (activated)="togglePlay()"
     >
       <i [class]="audio.isPlaying() ? 'bi bi-pause-fill' : 'bi bi-play-fill'"></i>
     </button>
     <button
       class="min-h-[3.2rem] px-2 py-[0.8rem] rounded-full border border-black/10 dark:border-white/[0.12] bg-black/5 dark:bg-white/[0.04] text-slate-900 dark:text-[#f4efe5] transition-[transform,background,border-color,opacity] duration-[140ms] disabled:opacity-[0.42] disabled:cursor-not-allowed enabled:hover:-translate-y-px"
       type="button"
-      title="К началу"
-      aria-label="К началу"
+      title="Back to start"
+      aria-label="Back to start"
       [disabled]="!audio.buffer()"
-      (click)="audio.rewindToStart()"
+      appPointerAction
+      (activated)="audio.rewindToStart()"
     >
       <i class="bi bi-skip-start-fill"></i>
     </button>
     <button
       class="min-h-[3.2rem] rounded-full border border-black/10 bg-black/5 px-2 py-2 text-slate-900 transition-colors disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-[#f4efe5] aria-pressed:border-orange-500 aria-pressed:bg-orange-500/20 aria-pressed:text-orange-600 dark:aria-pressed:border-orange-400 dark:aria-pressed:bg-orange-400/20 dark:aria-pressed:text-orange-300"
       type="button"
-      title="Удерживайте, чтобы выключить звук"
-      aria-label="Выключить звук при удержании"
+      title="Hold to mute"
+      aria-label="Mute while held"
       [attr.aria-pressed]="audio.isMuted()"
       [disabled]="!audio.buffer()"
       (pointerdown)="holdMute($event)"
@@ -78,11 +83,12 @@
     <button
       class="min-h-[3.2rem] rounded-full border border-black/10 bg-black/5 px-2 py-2 text-slate-900 transition-colors disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-[#f4efe5] aria-pressed:border-orange-500 aria-pressed:bg-orange-500/20 aria-pressed:text-orange-600 dark:aria-pressed:border-orange-400 dark:aria-pressed:bg-orange-400/20 dark:aria-pressed:text-orange-300"
       type="button"
-      title="Обратное воспроизведение"
-      aria-label="Обратное воспроизведение"
+      title="Reverse playback"
+      aria-label="Reverse playback"
       [attr.aria-pressed]="audio.isReversed()"
       [disabled]="!audio.buffer()"
-      (click)="audio.toggleReverse()"
+      appPointerAction
+      (activated)="audio.toggleReverse()"
     >
       <i class="bi bi-arrow-left" aria-hidden="true"></i>
       <span class="block text-[10px] font-bold">REV</span>

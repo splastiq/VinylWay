@@ -1,4 +1,5 @@
-import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
+import { PreferencesService } from './preferences.service';
 import { TrackStorageService } from './track-storage.service';
 import { clamp, normalizeAngleDelta } from '../utils/math.utils';
 import { formatTime } from '../utils/format.utils';
@@ -6,19 +7,56 @@ import {
   REVOLUTION_SECONDS,
   MAX_SCRATCH_SPEED,
   MIN_DRAG_RADIUS,
-  PITCH_RANGE_PERCENT,
   SEEK_SMOOTHING_SAMPLES,
   InternalState,
 } from './audio.constants';
 import { cubicSample } from './audio.helpers';
+import { extractTrackMetadata } from './artwork.helpers';
 
-export { PITCH_RANGE_PERCENT } from './audio.constants';
 
 @Injectable({ providedIn: 'root' })
 export class AudioService implements OnDestroy {
   private readonly trackStorage = inject(TrackStorageService);
+  private readonly preferences = inject(PreferencesService);
+  readonly pitchRange = this.preferences.pitchRange.asReadonly();
   private loadVersion = 0;
   private decoder: OfflineAudioContext | null = null;
+  private motorRamp: { from: number; to: number; total: number; remaining: number } | null = null;
+
+  private advanceMotorRamp(): number {
+    const ramp = this.motorRamp!;
+    ramp.remaining -= 1;
+    const speed = ramp.from + (ramp.to - ramp.from) * (1 - ramp.remaining / ramp.total);
+    if (ramp.remaining === 0) this.motorRamp = null;
+    return speed;
+  }
+  private demoArtwork: Blob | null = null;
+  private demoDisplayName: string | null = null;
+  private destroyed = false;
+  readonly artworkUrl = signal<string | null>(null);
+
+  private setArtwork(artwork: Blob | null): void {
+    const previous = this.artworkUrl();
+    this.artworkUrl.set(artwork ? URL.createObjectURL(artwork) : null);
+    if (previous) URL.revokeObjectURL(previous);
+  }
+
+  private async loadMetadata(file: Blob, version: number, demo = false): Promise<void> {
+    const { artwork, displayName } = await extractTrackMetadata(file);
+    if (this.destroyed) return;
+    if (demo) {
+      this.demoArtwork = artwork;
+      this.demoDisplayName = displayName;
+    }
+    if (version === this.loadVersion) {
+      this.setArtwork(artwork);
+      if (displayName) this._trackName.set(displayName);
+    }
+  }
+
+  discardArtwork(url: string): void {
+    if (this.artworkUrl() === url) this.setArtwork(null);
+  }
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly firstTouch = () => this.unlockAudioSync();
   // ── Internal mutable state for the audio processor ──────────────────────
@@ -53,9 +91,9 @@ export class AudioService implements OnDestroy {
   private readonly _isPlaying = signal(false);
   private readonly _isDragging = signal(false);
   private readonly _pitchPercent = signal(0);
-  private readonly _trackName = signal('Трек не загружен');
+  private readonly _trackName = signal('No track loaded');
   private readonly _trackId = signal<string | null>(null);
-  private readonly _trackStatus = signal('Ожидание файла');
+  private readonly _trackStatus = signal('Waiting for a track');
   private readonly _playhead = signal(0);
   private readonly _visualRotation = signal(0);
 
@@ -68,7 +106,7 @@ export class AudioService implements OnDestroy {
   readonly trackStatus = this._trackStatus.asReadonly();
   readonly playhead = this._playhead.asReadonly();
   readonly visualRotation = this._visualRotation.asReadonly();
-  readonly isLooping = signal(false);
+  readonly isLooping = signal(true);
   readonly isReversed = signal(false);
   readonly audioReady = signal(false);
   readonly isMuted = signal(false);
@@ -94,7 +132,7 @@ export class AudioService implements OnDestroy {
     return `${p >= 0 ? '+' : ''}${p.toFixed(1)}%`;
   });
   readonly pitchThumbTop = computed(
-    () => ((this._pitchPercent() + PITCH_RANGE_PERCENT) / (PITCH_RANGE_PERCENT * 2)) * 100,
+    () => ((this._pitchPercent() + this.pitchRange()) / (this.pitchRange() * 2)) * 100,
   );
   readonly pitchAriaValue = computed(() => this._pitchPercent().toFixed(1));
   readonly pitchAriaText = computed(() => {
@@ -103,6 +141,15 @@ export class AudioService implements OnDestroy {
   });
 
   constructor() {
+    try {
+      this.isLooping.set(localStorage.getItem('vinyl-way-loop') !== 'disabled');
+    } catch {
+      // Keep the default when browser storage is unavailable.
+    }
+    effect(() => {
+      const range = this.pitchRange();
+      untracked(() => this.setPitchPercent(clamp(this._s.pitchPercent, -range, range)));
+    });
     // iOS unlock fallback: first touch anywhere creates the AudioContext synchronously
     document.addEventListener('touchstart', this.firstTouch, { once: true });
     void this.restoreTrack();
@@ -143,7 +190,7 @@ export class AudioService implements OnDestroy {
       this._visualRotation.set(s.visualRotation);
       this._isDragging.set(s.isDragging);
 
-      if (s.isPlaying || s.isDragging || Math.abs(s.renderSpeed) > 0.0001) {
+      if (s.isPlaying || s.isDragging || this.motorRamp || Math.abs(s.renderSpeed) > 0.0001) {
         s.rafId = requestAnimationFrame(loop);
       }
     };
@@ -160,14 +207,20 @@ export class AudioService implements OnDestroy {
       this.idleTimer = null;
       const s = this._s;
       if (s.isPlaying || s.isDragging) return;
+      if (this.motorRamp) {
+        this.scheduleIdleSuspend();
+        return;
+      }
       s.renderSpeed = 0;
       if (s.audioContext?.state === 'running') {
         void s.audioContext.suspend().catch(() => {});
       }
-    }, 300);
+    }, this.motorRamp ? 1300 : 300);
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    this.setArtwork(null);
     if (this.idleTimer !== null) clearTimeout(this.idleTimer);
     cancelAnimationFrame(this._s.rafId);
     document.removeEventListener('touchstart', this.firstTouch);
@@ -196,7 +249,7 @@ export class AudioService implements OnDestroy {
       source.onended = () => source.disconnect();
       source.start();
       void context.resume().catch(() => {
-        this._trackStatus.set('Коснитесь пластинки ещё раз для запуска аудио');
+        this._trackStatus.set('Tap the record again to enable audio');
       });
     }
     this.scheduleIdleSuspend();
@@ -207,7 +260,7 @@ export class AudioService implements OnDestroy {
     const AudioContextClass =
       (w['AudioContext'] as typeof AudioContext | undefined) ??
       (w['webkitAudioContext'] as typeof AudioContext | undefined);
-    if (!AudioContextClass) throw new Error('Web Audio API недоступен в этом браузере.');
+    if (!AudioContextClass) throw new Error('Web Audio API is not supported in this browser.');
 
     // Old iOS (webkitAudioContext) ignores or rejects constructor options
     let ctx: AudioContext;
@@ -239,12 +292,12 @@ export class AudioService implements OnDestroy {
       const chR = buf.numberOfChannels > 1 ? buf.getChannelData(1) : chL;
       let ph = s.playhead;
       let speed = s.renderSpeed;
-      const step = (s.targetSpeed - speed) / outL.length;
+      const step = this.motorRamp ? 0 : (s.targetSpeed - speed) / outL.length;
 
       for (let i = 0; i < outL.length; i++) {
-        speed += step;
+        speed = this.motorRamp ? this.advanceMotorRamp() : speed + step;
         if ((ph <= 0 && speed < 0) || (ph >= duration && speed > 0)) {
-          if (this.isLooping() && s.isPlaying && !s.isDragging) {
+          if (this.isLooping() && (s.isPlaying || this.motorRamp) && !s.isDragging) {
             const offset = speed < 0 ? duration : -duration;
             ph += offset;
             s.lastVisualPlayhead += offset;
@@ -285,8 +338,9 @@ export class AudioService implements OnDestroy {
         s.isPlaying = false;
         s.targetSpeed = 0;
         speed = 0;
+        this.motorRamp = null;
         this._isPlaying.set(false);
-        this._trackStatus.set('Трек завершен');
+        this._trackStatus.set('Track ended');
         this.scheduleIdleSuspend();
       }
 
@@ -336,6 +390,8 @@ export class AudioService implements OnDestroy {
   }
 
   private _applyBuffer(buffer: AudioBuffer, name: string, status: string, trackId: string): void {
+    this.motorRamp = null;
+    this.setArtwork(null);
     const s = this._s;
     s.buffer = buffer;
     s.playhead = 0;
@@ -363,8 +419,8 @@ export class AudioService implements OnDestroy {
 
   async loadTrack(file: File): Promise<void> {
     const version = ++this.loadVersion;
-    this._trackName.set('Загрузка...');
-    this._trackStatus.set('Декодирование аудио');
+    this._trackName.set('Loading...');
+    this._trackStatus.set('Decoding audio');
     try {
       const bytes = await file.arrayBuffer();
       const decoded = await this.decodeTrack(bytes);
@@ -372,10 +428,11 @@ export class AudioService implements OnDestroy {
       this._applyBuffer(
         decoded,
         file.name,
-        'Трек загружен, готов к воспроизведению',
+        'Track loaded and ready to play',
         `file:${file.name}:${file.size}:${file.lastModified}`,
       );
       this.trackStorage.save(file);
+      void this.loadMetadata(file, version);
     } catch (err) {
       if (version !== this.loadVersion) return;
       console.error(err);
@@ -384,44 +441,48 @@ export class AudioService implements OnDestroy {
       this._s.targetSpeed = 0;
       this._s.renderSpeed = 0;
       this._buffer.set(null);
+      this.setArtwork(null);
       this._isPlaying.set(false);
       this._trackId.set(null);
-      this._trackName.set('Ошибка загрузки');
-      this._trackStatus.set('Не удалось декодировать этот файл');
+      this._trackName.set('Loading error');
+      this._trackStatus.set('Could not decode this audio file');
       this.scheduleIdleSuspend();
     }
   }
 
   async loadDemoTrack(): Promise<void> {
     const version = ++this.loadVersion;
-    this._trackName.set('Загрузка демо...');
-    this._trackStatus.set('Загрузка scratch_tool.mp3');
+    this._trackName.set('Loading demo...');
+    this._trackStatus.set('Loading scratch_tool.mp3');
     try {
       if (this._s.demoBuffer) {
         this._applyBuffer(
           this._s.demoBuffer,
           'scratch_tool.mp3',
-          'Демо-трек готов',
+          'Demo track ready',
           'demo:scratch_tool.mp3',
         );
         this.trackStorage.save(null);
+        this.setArtwork(this.demoArtwork);
+        if (this.demoDisplayName) this._trackName.set(this.demoDisplayName);
         return;
       }
 
       const response = await fetch('scratch_tool.mp3');
-      if (!response.ok) throw new Error('Не удалось загрузить дефолтовый трек');
+      if (!response.ok) throw new Error('Could not load the default track');
       const bytes = await response.arrayBuffer();
       const decoded = await this.decodeTrack(bytes);
       if (version !== this.loadVersion) return;
 
       this._s.demoBuffer = decoded;
-      this._applyBuffer(decoded, 'scratch_tool.mp3', 'Демо-трек готов', 'demo:scratch_tool.mp3');
+      this._applyBuffer(decoded, 'scratch_tool.mp3', 'Demo track ready', 'demo:scratch_tool.mp3');
       this.trackStorage.save(null);
+      void this.loadMetadata(new Blob([bytes], { type: 'audio/mpeg' }), version, true);
     } catch (err) {
       if (version !== this.loadVersion) return;
       console.error(err);
-      this._trackName.set('Ошибка демо');
-      this._trackStatus.set('Не удалось загрузить демо-трек');
+      this._trackName.set('Demo loading error');
+      this._trackStatus.set('Could not load the demo track');
     }
   }
 
@@ -432,9 +493,13 @@ export class AudioService implements OnDestroy {
 
   toggleLoop(): void {
     this.isLooping.update((value) => !value);
+    try {
+      localStorage.setItem('vinyl-way-loop', this.isLooping() ? 'enabled' : 'disabled');
+    } catch {}
   }
 
   toggleReverse(): void {
+    this.motorRamp = null;
     this.isReversed.update((value) => !value);
     const s = this._s;
     if (s.isPlaying && !s.isDragging) {
@@ -464,13 +529,19 @@ export class AudioService implements OnDestroy {
 
     await this.ensureAudioGraph();
 
-    if (!s.isPlaying) this.preparePlaybackPosition();
+    if (!s.isPlaying && !s.isDragging) this.preparePlaybackPosition();
 
     s.isPlaying = !s.isPlaying;
+    if (s.isDragging) s.shouldResumeAfterDrag = s.isPlaying;
     if (!s.isDragging) s.targetSpeed = s.isPlaying ? this._baseSpeed() : 0;
+    this.motorRamp = null;
+    if (!s.isDragging && this.preferences.realisticMotor()) {
+      const samples = Math.round(s.audioContext!.sampleRate);
+      this.motorRamp = { from: s.renderSpeed, to: s.targetSpeed, total: samples, remaining: samples };
+    }
 
     this._isPlaying.set(s.isPlaying);
-    this._trackStatus.set(s.isPlaying ? 'Воспроизведение' : 'Пауза');
+    this._trackStatus.set(s.isPlaying ? 'Playing' : 'Paused');
     this._startAnimationLoop();
     this.scheduleIdleSuspend();
   }
@@ -485,6 +556,7 @@ export class AudioService implements OnDestroy {
   }
 
   rewindToStart(): void {
+    this.motorRamp = null;
     const s = this._s;
     if (!s.buffer) return;
     s.playhead = 0;
@@ -495,14 +567,19 @@ export class AudioService implements OnDestroy {
     this._scheduleSmoothing();
     this._playhead.set(0);
     this._visualRotation.set(0);
-    this._trackStatus.set(s.isPlaying ? 'Воспроизведение с начала' : 'Головка в начале');
+    this._trackStatus.set(s.isPlaying ? 'Playing from the beginning' : 'At the beginning');
   }
 
   // ── Pitch ────────────────────────────────────────────────────────────────
   setPitchPercent(value: number): void {
     const s = this._s;
-    s.pitchPercent = clamp(value, -PITCH_RANGE_PERCENT, PITCH_RANGE_PERCENT);
+    s.pitchPercent = clamp(value, -this.pitchRange(), this.pitchRange());
     if (s.isPlaying && !s.isDragging) s.targetSpeed = this._baseSpeed();
+    if (this.motorRamp && s.isPlaying && !s.isDragging) {
+      this.motorRamp.from = s.renderSpeed;
+      this.motorRamp.to = s.targetSpeed;
+      this.motorRamp.total = this.motorRamp.remaining;
+    }
     this._pitchPercent.set(s.pitchPercent);
   }
 
@@ -540,13 +617,15 @@ export class AudioService implements OnDestroy {
     const ratio = horizontal
       ? clamp((clientPos - rect.left) / rect.width, 0, 1)
       : clamp((clientPos - rect.top) / rect.height, 0, 1);
-    this.setPitchPercent(ratio * PITCH_RANGE_PERCENT * 2 - PITCH_RANGE_PERCENT);
+    const range = this.pitchRange();
+    this.setPitchPercent(ratio * range * 2 - range);
   }
 
   // ── Vinyl drag / scratch ─────────────────────────────────────────────────
   beginDrag(pointerId: number, angle: number, radius: number): boolean {
     const s = this._s;
     if (!s.buffer || radius < MIN_DRAG_RADIUS) return false;
+    this.motorRamp = null;
 
     s.isDragging = true;
     s.shouldResumeAfterDrag = s.isPlaying;
@@ -557,7 +636,7 @@ export class AudioService implements OnDestroy {
     s.targetSpeed = 0;
 
     this._isDragging.set(true);
-    this._trackStatus.set('Ручное управление пластинкой');
+    this._trackStatus.set('Manual record control');
     this._startAnimationLoop();
     this.scheduleIdleSuspend();
     return true;
@@ -587,10 +666,10 @@ export class AudioService implements OnDestroy {
 
     const label =
       Math.abs(s.dragVelocity) < 0.12
-        ? 'Пластинка удерживается'
+        ? 'Record held'
         : s.dragVelocity > 0
-          ? 'Скраб вперед'
-          : 'Скраб назад';
+          ? 'Scrubbing forward'
+          : 'Scrubbing backward';
     this._trackStatus.set(label);
   }
 
@@ -604,7 +683,7 @@ export class AudioService implements OnDestroy {
     s.isPlaying = s.shouldResumeAfterDrag;
     this._isDragging.set(false);
     this._isPlaying.set(s.isPlaying);
-    this._trackStatus.set(s.isPlaying ? 'Воспроизведение' : 'Пауза');
+    this._trackStatus.set(s.isPlaying ? 'Playing' : 'Paused');
     this.scheduleIdleSuspend();
   }
 }

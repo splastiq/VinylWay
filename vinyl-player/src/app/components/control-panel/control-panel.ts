@@ -3,13 +3,14 @@ import { AudioService } from '../../services/audio.service';
 import { CueService } from '../../services/cue.service';
 import { formatTime } from '../../utils/format.utils';
 import { WaveformComponent } from '../waveform/waveform';
+import { PointerActionDirective } from '../../directives/pointer-action.directive';
 
 @Component({
   selector: 'app-control-panel',
   templateUrl: './control-panel.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [WaveformComponent],
-  host: { '(window:blur)': 'releaseMute()' },
+  imports: [WaveformComponent, PointerActionDirective],
+  host: { '(window:blur)': 'releaseMute(); cues.onPointerUp()' },
 })
 export class ControlPanelComponent implements OnDestroy {
   private mutePointer: number | null = null;
@@ -51,5 +52,10 @@ export class ControlPanelComponent implements OnDestroy {
     } catch {
       // browser blocked audio — trackStatus is set inside the service
     }
+  }
+
+  activateCue(index: number): void {
+    this.cues.onPointerUp();
+    this.cues.press(index);
   }
 }

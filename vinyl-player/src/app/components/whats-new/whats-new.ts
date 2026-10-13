@@ -1,0 +1,71 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { PreferencesService } from '../../services/preferences.service';
+import { PointerActionDirective } from '../../directives/pointer-action.directive';
+import { APP_VERSION } from '../../app.version';
+
+@Component({
+  selector: 'app-whats-new',
+  templateUrl: './whats-new.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [PointerActionDirective],
+})
+export class WhatsNewComponent {
+  private readonly preferences = inject(PreferencesService);
+  protected readonly router = inject(Router);
+  protected readonly version = APP_VERSION;
+  protected readonly releases = [
+    { version: '1.6', title: 'More feel. More control.', changes: [
+      'Optional realistic vinyl start and stop: a one-second motor ramp that changes both sound and record rotation, including reverse playback.',
+      'Read embedded track artwork and display it on the record label and beside the track name.',
+      'Show Artist - Title from audio metadata, with the filename as a fallback.',
+      'A dedicated settings menu component with compact, equal-width controls and a What\'s New page.',
+      'English interface, tooltips and accessibility labels throughout the app.',
+      'Play/Pause, CUE, rewind and reverse controls work with pointer events, allowing a second finger to operate them while scratching. Keyboard activation remains available.',
+    ] },
+    { version: '1.5', title: 'Get closer to the waveform.', changes: [
+      'A continuous filled waveform, replacing separated bars.',
+      'Smooth zoom while holding the record: a five-second window follows the playhead, then returns to the full track on release.',
+      'Cursor and CUE flags stay at their original thickness and size during zoom, synchronized with waveform progress.',
+      'Drag-to-seek on the waveform using mouse or touch, including while zoomed.',
+      'Hold-to-mute: sound returns when the button is released, without pausing the track.',
+      'Track name in the header with ellipsis for long names; app name and version moved into the menu.',
+    ] },
+    { version: '1.4', title: 'Make the deck your own.', changes: [
+      'Choose 4 or 8 CUE points. Each has a unique color shared by its button and waveform flag.',
+      'Switching to 4 points hides the extra points without deleting their positions.',
+      'Select a pitch range of +/-8%, 16%, 50% or 100%; default is 8%.',
+      'Flat, theme-aware pitch fader with double-tap reset and keyboard controls.',
+      'Optional rotating record sticker for tracking movement; enabled by default, with the decorative glare removed.',
+      'Loop moved into the menu, enabled by default and remembered between sessions.',
+    ] },
+    { version: '1.3', title: 'Your pocket turntable.', changes: [
+      'Installable PWA with standalone presentation, app icons and service-worker caching in production.',
+      'Edge-to-edge mobile layout with a full-width record, safe-area padding for Dynamic Island and the home indicator, and internal scrolling when needed.',
+      'Light, Dark and System themes; neutral asphalt background in the dark theme and matching safe-area colors.',
+      'Menu switches for pitch-panel visibility and record sticker, remembered locally. Pitch panel hidden by default.',
+      'Improved Safari iOS file selection and audio activation by tapping the record.',
+      'Idle optimization: suspend the audio engine and stop visual updates when playback and scratching are inactive.',
+    ] },
+    { version: '1.2', title: 'Find your cue.', changes: [
+      'Four hot CUE buttons: set a point, jump back to it, and hold to delete it.',
+      'Save CUE positions separately for each track using IndexedDB.',
+      'Colored CUE markers on the waveform.',
+      'Reverse playback and track looping, with record rotation following playback direction.',
+      'Restore the last loaded track at startup, or load the built-in track if no saved track is available. Restored tracks start paused at the beginning.',
+    ] },
+    { version: '1.1', title: 'Put your hands on it.', changes: [
+      'Load your own audio files locally, without uploading them to a server.',
+      'Circular gestures scrub forward and backward; rapid direction changes create scratch sounds from the loaded track itself.',
+      'Continuous record rotation linked to the audio position, with pause and back-to-start controls.',
+      'Pitch control changes playback speed and pitch together, including after releasing the record.',
+      'Waveform overview, playback progress and elapsed/total time.',
+      'Improved sample interpolation and short smoothing transitions to reduce digital clicks during scratching.',
+    ] },
+    { version: '1.0', title: 'The first spin.', changes: [
+      'A minimal player with the built-in scratch_tool.mp3 track.',
+      'A vinyl record that rotates during playback.',
+      'One Play button to start the track.',
+    ] },
+  ];
+}

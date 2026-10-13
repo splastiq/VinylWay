@@ -16,6 +16,8 @@ import { AudioService } from '../../services/audio.service';
 import { CueService } from '../../services/cue.service';
 import { PreferencesService } from '../../services/preferences.service';
 
+const SCRATCH_WINDOW_SECONDS = 5;
+
 @Component({
   selector: 'app-waveform',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -34,7 +36,7 @@ export class WaveformComponent implements OnDestroy {
   private readonly zoomViewport = computed(() => {
     const duration = this.audio.duration();
     if (!this.audio.isDragging() || duration <= 0) return { scale: 1, start: 0 };
-    const scale = 4;
+    const scale = Math.max(1, duration / SCRATCH_WINDOW_SECONDS);
     const position = this.audio.playhead() / duration;
     const start = Math.max(0, Math.min(position - 0.5 / scale, 1 - 1 / scale));
     return { scale, start };
@@ -99,13 +101,24 @@ export class WaveformComponent implements OnDestroy {
         cursorColor: 'rgba(255, 153, 88, 0.85)',
         cursorWidth: 0,
         height: 64,
-        interact: false,
+        interact: true,
+        dragToSeek: { debounceTime: 0 },
+        autoScroll: false,
         normalize: true,
       });
 
       this.ws.on('ready', () => {
         this.wsLoaded = true;
         this.ws?.setTime(this.audio.playhead());
+      });
+      this.ws.on('interaction', (time) => {
+        if (!this.wsLoaded || !this.audio.buffer()) return;
+        this.audio.unlockAudioSync();
+        this.audio.seekTo(time);
+      });
+      this.ws.on('dragend', (position) => {
+        if (!this.wsLoaded || !this.audio.buffer()) return;
+        this.audio.seekTo(position * this.audio.duration());
       });
 
       const buf = this.audio.buffer();
@@ -128,15 +141,6 @@ export class WaveformComponent implements OnDestroy {
       if (!this.ws || !this.wsLoaded) return;
       this.ws.setTime(t);
     });
-  }
-
-  seek(event: MouseEvent): void {
-    if (!this.ws || !this.wsLoaded || !this.audio.buffer()) return;
-    const el = this.waveEl().nativeElement;
-    const rect = el.getBoundingClientRect();
-    const ratio = (event.clientX - rect.left) / rect.width;
-    const time = ratio * this.audio.duration();
-    this.audio.seekTo(Math.max(0, Math.min(time, this.audio.duration())));
   }
 
   ngOnDestroy(): void {

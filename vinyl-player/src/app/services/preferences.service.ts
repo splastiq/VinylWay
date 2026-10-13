@@ -8,7 +8,9 @@ export class PreferencesService implements OnDestroy {
   readonly showPitch = signal(false);
   readonly showSticker = signal(true);
   readonly cueCount = signal<4 | 8>(4);
+  readonly pitchRange = signal<8 | 16 | 50 | 100>(8);
   readonly isDark = signal(false);
+  readonly realisticMotor = signal(false);
   private readonly media = window.matchMedia('(prefers-color-scheme: dark)');
   private readonly onSystemChange = () => this.applyTheme();
 
@@ -17,8 +19,11 @@ export class PreferencesService implements OnDestroy {
       const theme = localStorage.getItem('vinyl-way-theme');
       if (theme === 'light' || theme === 'dark' || theme === 'system') this.theme.set(theme);
       this.showPitch.set(localStorage.getItem('vinyl-way-pitch') === 'visible');
+      this.realisticMotor.set(localStorage.getItem('vinyl-way-realistic-motor') === 'enabled');
       this.showSticker.set(localStorage.getItem('vinyl-way-sticker') !== 'hidden');
       this.cueCount.set(localStorage.getItem('vinyl-way-cue-count') === '8' ? 8 : 4);
+      const range = Number(localStorage.getItem('vinyl-way-pitch-range'));
+      if (range === 8 || range === 16 || range === 50 || range === 100) this.pitchRange.set(range);
     } catch {
       /* Preferences also work without storage. */
     }
@@ -41,11 +46,22 @@ export class PreferencesService implements OnDestroy {
     } catch {}
   }
 
+  toggleRealisticMotor(): void {
+    this.realisticMotor.update(value => !value);
+    try { localStorage.setItem('vinyl-way-realistic-motor', this.realisticMotor() ? 'enabled' : 'disabled'); } catch {}
+  }
+
   setCueCount(count: 4 | 8): void {
     this.cueCount.set(count);
     try {
       localStorage.setItem('vinyl-way-cue-count', String(count));
     } catch {}
+  }
+
+  setPitchRange(range: number): void {
+    if (range !== 8 && range !== 16 && range !== 50 && range !== 100) return;
+    this.pitchRange.set(range);
+    try { localStorage.setItem('vinyl-way-pitch-range', String(range)); } catch {}
   }
 
   private applyTheme(): void {

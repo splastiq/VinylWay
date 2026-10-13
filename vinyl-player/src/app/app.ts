@@ -1,10 +1,10 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { PlayerComponent } from './components/player/player';
+import { RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
-  imports: [PlayerComponent],
+  imports: [RouterOutlet],
   changeDetection: ChangeDetectionStrategy.Eager,
-  template: `<app-player />`,
+  template: `<router-outlet />`,
 })
 export class App {}
