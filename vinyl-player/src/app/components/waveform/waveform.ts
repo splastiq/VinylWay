@@ -8,6 +8,8 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   computed,
+  signal,
+  untracked,
 } from '@angular/core';
 import WaveSurfer from 'wavesurfer.js';
 import { AudioService } from '../../services/audio.service';
@@ -26,14 +28,53 @@ export class WaveformComponent implements OnDestroy {
   private readonly waveEl = viewChild.required<ElementRef<HTMLDivElement>>('wave');
   private ws: WaveSurfer | null = null;
   private wsLoaded = false;
-  protected readonly zoomTransform = computed(() => {
+  private zoomFrame = 0;
+  private zoomTarget = { scale: 1, offset: 0 };
+  private readonly displayedZoom = signal({ scale: 1, offset: 0 });
+  private readonly zoomViewport = computed(() => {
     const duration = this.audio.duration();
-    if (!this.audio.isDragging() || duration <= 0) return 'translateX(0%) scaleX(1)';
+    if (!this.audio.isDragging() || duration <= 0) return { scale: 1, start: 0 };
     const scale = 4;
     const position = this.audio.playhead() / duration;
     const start = Math.max(0, Math.min(position - 0.5 / scale, 1 - 1 / scale));
-    return `translateX(${-start * scale * 100}%) scaleX(${scale})`;
+    return { scale, start };
   });
+  protected readonly zoomTransform = computed(() => {
+    const { scale, offset } = this.displayedZoom();
+    return `translateX(${-offset * 100}%) scaleX(${scale})`;
+  });
+
+  protected positionPercent(time: number): number {
+    const duration = this.audio.duration();
+    if (duration <= 0) return 0;
+    const { scale, offset } = this.displayedZoom();
+    return (time / duration * scale - offset) * 100;
+  }
+
+  private animateZoom(scale: number, offset: number): void {
+    if (scale === this.zoomTarget.scale && offset === this.zoomTarget.offset) return;
+    this.zoomTarget = { scale, offset };
+    cancelAnimationFrame(this.zoomFrame);
+    const from = this.displayedZoom();
+    const started = performance.now();
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      this.displayedZoom.set({ scale, offset });
+      this.zoomFrame = 0;
+      return;
+    }
+    const frame = (now: number) => {
+      const progress = Math.min(1, (now - started) / 200);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      // Wave geometry and overlay coordinates use the same interpolated state.
+      this.displayedZoom.set({
+        scale: from.scale + (scale - from.scale) * eased,
+        offset: from.offset + (offset - from.offset) * eased,
+      });
+      this.zoomFrame = progress < 1 ? requestAnimationFrame(frame) : 0;
+    };
+    this.zoomFrame = requestAnimationFrame(frame);
+  }
 
   private loadBuffer(buf: AudioBuffer): void {
     if (!this.ws) return;
@@ -46,13 +87,17 @@ export class WaveformComponent implements OnDestroy {
   }
 
   constructor() {
+    effect(() => {
+      const { scale, start } = this.zoomViewport();
+      untracked(() => this.animateZoom(scale, start * scale));
+    });
     afterNextRender(() => {
       this.ws = WaveSurfer.create({
         container: this.waveEl().nativeElement,
         waveColor: this.preferences.isDark() ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.35)',
         progressColor: '#ff7b3d',
         cursorColor: 'rgba(255, 153, 88, 0.85)',
-        cursorWidth: 2,
+        cursorWidth: 0,
         height: 64,
         interact: false,
         normalize: true,
@@ -95,6 +140,7 @@ export class WaveformComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    cancelAnimationFrame(this.zoomFrame);
     this.ws?.destroy();
   }
 }
