@@ -7,6 +7,7 @@ import {
   OnDestroy,
   afterNextRender,
   ChangeDetectionStrategy,
+  computed,
 } from '@angular/core';
 import WaveSurfer from 'wavesurfer.js';
 import { AudioService } from '../../services/audio.service';
@@ -25,6 +26,14 @@ export class WaveformComponent implements OnDestroy {
   private readonly waveEl = viewChild.required<ElementRef<HTMLDivElement>>('wave');
   private ws: WaveSurfer | null = null;
   private wsLoaded = false;
+  protected readonly zoomTransform = computed(() => {
+    const duration = this.audio.duration();
+    if (!this.audio.isDragging() || duration <= 0) return 'translateX(0%) scaleX(1)';
+    const scale = 4;
+    const position = this.audio.playhead() / duration;
+    const start = Math.max(0, Math.min(position - 0.5 / scale, 1 - 1 / scale));
+    return `translateX(${-start * scale * 100}%) scaleX(${scale})`;
+  });
 
   private loadBuffer(buf: AudioBuffer): void {
     if (!this.ws) return;
