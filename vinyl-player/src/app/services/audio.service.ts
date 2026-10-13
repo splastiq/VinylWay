@@ -71,6 +71,16 @@ export class AudioService implements OnDestroy {
   readonly isLooping = signal(false);
   readonly isReversed = signal(false);
   readonly audioReady = signal(false);
+  readonly isMuted = signal(false);
+
+  setMuted(muted: boolean): void {
+    this.isMuted.set(muted);
+    const { audioContext, masterGain } = this._s;
+    if (!audioContext || !masterGain) return;
+    const now = audioContext.currentTime;
+    masterGain.gain.cancelScheduledValues(now);
+    masterGain.gain.setTargetAtTime(muted ? 0 : 1, now, 0.003);
+  }
 
   readonly duration = computed(() => this._buffer()?.duration ?? 0);
   readonly progress = computed(() => {
@@ -208,6 +218,7 @@ export class AudioService implements OnDestroy {
     }
     const processor = ctx.createScriptProcessor(1024, 1, 2);
     const masterGain = ctx.createGain();
+    masterGain.gain.value = this.isMuted() ? 0 : 1;
     const s = this._s;
 
     processor.onaudioprocess = (event: AudioProcessingEvent) => {

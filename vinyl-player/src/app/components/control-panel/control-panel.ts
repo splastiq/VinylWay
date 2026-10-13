@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
 import { AudioService } from '../../services/audio.service';
 import { CueService } from '../../services/cue.service';
 import { formatTime } from '../../utils/format.utils';
@@ -9,8 +9,37 @@ import { WaveformComponent } from '../waveform/waveform';
   templateUrl: './control-panel.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [WaveformComponent],
+  host: { '(window:blur)': 'releaseMute()' },
 })
-export class ControlPanelComponent {
+export class ControlPanelComponent implements OnDestroy {
+  private mutePointer: number | null = null;
+
+  holdMute(event: PointerEvent): void {
+    if (this.mutePointer !== null || event.button !== 0) return;
+    event.preventDefault();
+    this.mutePointer = event.pointerId;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.audio.setMuted(true);
+  }
+
+  endMute(event: PointerEvent): void {
+    if (event.pointerId === this.mutePointer) this.releaseMute();
+  }
+
+  releaseMute(): void {
+    this.mutePointer = null;
+    this.audio.setMuted(false);
+  }
+
+  muteKey(event: KeyboardEvent, held: boolean): void {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    event.preventDefault();
+    this.audio.setMuted(held);
+  }
+
+  ngOnDestroy(): void {
+    this.releaseMute();
+  }
   protected readonly audio = inject(AudioService);
   protected readonly cues = inject(CueService);
   protected readonly formatTime = formatTime;

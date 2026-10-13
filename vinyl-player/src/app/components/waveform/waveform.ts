@@ -45,9 +45,6 @@ export class WaveformComponent implements OnDestroy {
         cursorColor: 'rgba(255, 153, 88, 0.85)',
         cursorWidth: 2,
         height: 64,
-        barWidth: 2,
-        barGap: 0,
-        barRadius: 0,
         interact: false,
         normalize: true,
       });

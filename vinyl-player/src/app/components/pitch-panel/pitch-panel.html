@@ -1,71 +1,48 @@
 <div [class]="wrapperClass()">
-  <div class="flex items-center gap-[0.45rem]">
-    <p class="m-0 text-sm font-bold uppercase tracking-[0.08em] text-slate-900 dark:text-[#f4efe5]">
-      Pitch
-    </p>
-  </div>
-
+  <p class="m-0 text-sm font-bold uppercase tracking-wide text-neutral-900 dark:text-neutral-100">
+    Pitch
+  </p>
   <div [class]="sliderWrapClass()">
     @if (layout() === 'bottom') {
-      <span class="font-bold text-slate-900 dark:text-[#f4efe5] shrink-0" aria-hidden="true"
-        >-</span
-      >
+      <span class="shrink-0 font-bold" aria-hidden="true">-</span>
     }
     <div
       #pitchTrack
-      class="[position:_relative] w-6 h-[var(--pitch-track-h)] rounded-full [background:_linear-gradient(180deg,_rgba(255,_255,_255,_0.08),_rgba(255,_255,_255,_0.02)),_rgba(0,_0,_0,_0.38)] [border:_1px_solid_rgba(255,_255,_255,_0.08)] [box-shadow:_inset_0_0_0_1px_rgba(255,_255,_255,_0.04),_inset_0_12px_24px_rgba(255,_255,_255,_0.03),_inset_0_-16px_22px_rgba(0,_0,_0,_0.4)] cursor-ns-resize touch-none outline-none focus-visible:[box-shadow:_inset_0_0_0_1px_rgba(255,_255,_255,_0.04),_inset_0_12px_24px_rgba(255,_255,_255,_0.03),_inset_0_-16px_22px_rgba(0,_0,_0,_0.4),_0_0_0_3px_rgba(255,_123,_61,_0.28)] group-[.is-horizontal]:flex-1 group-[.is-horizontal]:w-auto group-[.is-horizontal]:h-6 group-[.is-horizontal]:cursor-ew-resize ps-5"
+      class="relative h-[var(--pitch-track-h)] w-6 rounded-full border border-neutral-400 bg-white touch-none cursor-ns-resize outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-neutral-500 dark:bg-neutral-900 group-[.is-horizontal]:h-6 group-[.is-horizontal]:w-auto group-[.is-horizontal]:flex-1 group-[.is-horizontal]:cursor-ew-resize"
       role="slider"
       tabindex="0"
-      aria-label="Pitch control"
+      aria-label="Питч. Двойное касание сбрасывает в ноль"
+      title="Двойное касание — сброс питча"
       [attr.aria-orientation]="layout() === 'bottom' ? 'horizontal' : 'vertical'"
-      [aria-valuemin]="-pitchRange"
-      [aria-valuemax]="pitchRange"
+      [attr.aria-valuemin]="-pitchRange"
+      [attr.aria-valuemax]="pitchRange"
       [attr.aria-valuenow]="audio.pitchAriaValue()"
       [attr.aria-valuetext]="audio.pitchAriaText()"
       (pointerdown)="onPitchDown($event)"
       (pointermove)="onPitchMove($event)"
       (pointerup)="onPitchUp($event)"
       (pointercancel)="onPitchUp($event)"
+      (lostpointercapture)="onPitchUp($event)"
       (keydown)="onPitchKey($event)"
     >
       <span
-        class="absolute left-1/2 top-1/2 [width:_2.4rem] [height:_2px] -translate-x-1/2 -translate-y-1/2 [background:_rgba(255,_235,_212,_0.78)] [box-shadow:_0_0_12px_rgba(255,_123,_61,_0.35)] group-[.is-horizontal]:w-[2px] group-[.is-horizontal]:h-[2.4rem]"
+        class="pointer-events-none absolute left-1/2 top-1/2 h-[2px] w-8 -translate-x-1/2 -translate-y-1/2 bg-neutral-500 group-[.is-horizontal]:h-8 group-[.is-horizontal]:w-[2px]"
         aria-hidden="true"
       ></span>
       <span
-        class="absolute left-1/2 [width:_2.9rem] [height:_0.68rem] rounded-full -translate-x-1/2 -translate-y-1/2 [background:_linear-gradient(180deg,_rgba(255,_255,_255,_0.78),_rgba(255,_255,_255,_0.18)),_linear-gradient(180deg,_#ffbf92,_#ef6d35)] [box-shadow:_inset_0_1px_0_rgba(255,_255,_255,_0.38),_0_4px_10px_rgba(0,_0,_0,_0.28),_0_0_16px_rgba(255,_123,_61,_0.22)] group-[.is-horizontal]:top-1/2 group-[.is-horizontal]:left-0 group-[.is-horizontal]:w-[0.68rem] group-[.is-horizontal]:h-[2.9rem]"
+        class="pointer-events-none absolute left-1/2 h-3 w-10 -translate-x-1/2 -translate-y-1/2 rounded-sm border border-neutral-600 bg-neutral-200 dark:border-neutral-300 dark:bg-neutral-600 group-[.is-horizontal]:top-1/2 group-[.is-horizontal]:left-0 group-[.is-horizontal]:h-10 group-[.is-horizontal]:w-3"
         [style.top.%]="layout() === 'side' ? audio.pitchThumbTop() : null"
         [style.left.%]="layout() === 'bottom' ? audio.pitchThumbTop() : null"
         aria-hidden="true"
       ></span>
     </div>
     @if (layout() === 'side') {
-      <div
-        class="grid content-between justify-items-start font-bold text-slate-900 dark:text-[#f4efe5] h-[var(--pitch-track-h)]"
-        aria-hidden="true"
-      >
-        <span>-</span>
-        <span>0</span>
-        <span>+</span>
+      <div class="grid h-[var(--pitch-track-h)] content-between font-bold" aria-hidden="true">
+        <span>-</span><span>0</span><span>+</span>
       </div>
     } @else {
-      <span class="font-bold text-slate-900 dark:text-[#f4efe5] shrink-0" aria-hidden="true"
-        >+</span
-      >
+      <span class="shrink-0 font-bold" aria-hidden="true">+</span>
     }
   </div>
-
-  <div class="flex items-center gap-[0.4rem]">
-    <p class="m-0 text-[0.9rem] [font-variant-numeric:tabular-nums]">{{ audio.pitchText() }}</p>
-  </div>
-  <button
-    class="flex items-center justify-center bg-transparent border-0 text-slate-600 dark:text-[rgba(244,239,229,0.72)] cursor-pointer py-[0.15rem] px-[0.25rem] rounded text-[0.85rem] transition-colors duration-150 disabled:opacity-30 disabled:cursor-default disabled:pointer-events-none hover:text-accent"
-    type="button"
-    title="Сбросить питч"
-    [disabled]="audio.pitchPercent() === 0"
-    (click)="audio.setPitchPercent(0)"
-  >
-    <!-- <i class="bi bi-arrow-counterclockwise"></i> -->
-    RESET
-  </button>
+  <p class="m-0 min-w-[4rem] text-right text-sm tabular-nums">{{ audio.pitchText() }}</p>
 </div>

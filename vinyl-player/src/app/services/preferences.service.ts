@@ -6,7 +6,7 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export class PreferencesService implements OnDestroy {
   readonly theme = signal<ThemeMode>('system');
   readonly showPitch = signal(false);
-  readonly showSticker = signal(false);
+  readonly showSticker = signal(true);
   readonly cueCount = signal<4 | 8>(4);
   readonly isDark = signal(false);
   private readonly media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -17,7 +17,7 @@ export class PreferencesService implements OnDestroy {
       const theme = localStorage.getItem('vinyl-way-theme');
       if (theme === 'light' || theme === 'dark' || theme === 'system') this.theme.set(theme);
       this.showPitch.set(localStorage.getItem('vinyl-way-pitch') === 'visible');
-      this.showSticker.set(localStorage.getItem('vinyl-way-sticker') === 'visible');
+      this.showSticker.set(localStorage.getItem('vinyl-way-sticker') !== 'hidden');
       this.cueCount.set(localStorage.getItem('vinyl-way-cue-count') === '8' ? 8 : 4);
     } catch {
       /* Preferences also work without storage. */

@@ -21,6 +21,8 @@ export class PitchPanelComponent {
   readonly layout = input<'side' | 'bottom'>('side');
 
   @ViewChild('pitchTrack') private trackRef!: ElementRef<HTMLElement>;
+  private tapStart: { id: number; x: number; y: number; time: number } | null = null;
+  private lastTap: { x: number; y: number; time: number } | null = null;
 
   protected readonly wrapperClass = computed(() =>
     this.layout() === 'bottom'
@@ -35,6 +37,13 @@ export class PitchPanelComponent {
   );
 
   onPitchDown(event: PointerEvent): void {
+    if (this.tapStart) return;
+    this.tapStart = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      time: performance.now(),
+    };
     const el = this.trackRef.nativeElement;
     el.setPointerCapture(event.pointerId);
     const isH = this.layout() === 'bottom';
@@ -42,6 +51,13 @@ export class PitchPanelComponent {
   }
 
   onPitchMove(event: PointerEvent): void {
+    if (
+      this.tapStart?.id === event.pointerId &&
+      Math.hypot(event.clientX - this.tapStart.x, event.clientY - this.tapStart.y) > 8
+    ) {
+      this.lastTap = null;
+      this.tapStart.time = -Infinity;
+    }
     const isH = this.layout() === 'bottom';
     this.audio.updatePitchDrag(
       event.pointerId,
@@ -52,9 +68,31 @@ export class PitchPanelComponent {
   }
 
   onPitchUp(event: PointerEvent): void {
+    if (this.tapStart?.id !== event.pointerId) return;
+    const start = this.tapStart;
+    this.tapStart = null;
     const el = this.trackRef.nativeElement;
     if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
     this.audio.endPitchDrag(event.pointerId);
+    const now = performance.now();
+    if (
+      event.type === 'pointerup' &&
+      now - start.time < 250 &&
+      Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 8
+    ) {
+      if (
+        this.lastTap &&
+        now - this.lastTap.time < 350 &&
+        Math.hypot(event.clientX - this.lastTap.x, event.clientY - this.lastTap.y) <= 24
+      ) {
+        this.audio.setPitchPercent(0);
+        this.lastTap = null;
+      } else {
+        this.lastTap = { x: event.clientX, y: event.clientY, time: now };
+      }
+    } else {
+      this.lastTap = null;
+    }
   }
 
   onPitchKey(event: KeyboardEvent): void {

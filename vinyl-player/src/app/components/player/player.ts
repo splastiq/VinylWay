@@ -37,14 +37,12 @@ export class PlayerComponent implements OnDestroy {
   };
 
   constructor() {
-    document.addEventListener('touchstart', this.preventMobileZoom, { passive: false });
     document.addEventListener('gesturestart', this.preventMobileZoom, { passive: false });
     document.addEventListener('gesturechange', this.preventMobileZoom, { passive: false });
     document.addEventListener('dblclick', this.preventMobileZoom, { passive: false });
   }
 
   ngOnDestroy(): void {
-    document.removeEventListener('touchstart', this.preventMobileZoom);
     document.removeEventListener('gesturestart', this.preventMobileZoom);
     document.removeEventListener('gesturechange', this.preventMobileZoom);
     document.removeEventListener('dblclick', this.preventMobileZoom);
