@@ -1,8 +1,8 @@
 <main
-  class="min-h-[100svh] overscroll-none touch-pan-y bg-[var(--app-background)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pwa:fixed pwa:inset-0 pwa:min-h-0 pwa:overflow-x-hidden pwa:overflow-y-auto deck:px-5 deck:py-6 text-slate-900 dark:text-[#f4efe5] select-none [--disc-size:min(calc(100vw_-_2rem),420px)] [--pitch-track-h:var(--disc-size)] deck:[--disc-size:min(38vw,60vh,26rem)]"
+  class="min-h-[100svh] overscroll-none touch-pan-y bg-[var(--app-background)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pwa:fixed pwa:inset-0 pwa:min-h-0 pwa:overflow-x-hidden pwa:overflow-y-auto deck:px-5 deck:py-6 text-slate-900 dark:text-[#f4efe5] select-none [--disc-size:min(calc(100vw_-_2rem),420px)] [--pitch-track-h:var(--disc-size)]"
 >
   <section
-    class="mx-auto min-h-[calc(100svh_-_env(safe-area-inset-top,0px)_-_env(safe-area-inset-bottom,0px))] w-full bg-[var(--app-background)] p-4 pwa:pt-8 deck:min-h-0 deck:max-w-[1100px] deck:rounded-3xl deck:border deck:border-black/10 deck:p-6 deck:shadow-xl deck:backdrop-blur-[14px] deck:dark:border-white/10"
+    class="mx-auto min-h-[calc(100svh_-_env(safe-area-inset-top,0px)_-_env(safe-area-inset-bottom,0px))] w-full bg-[var(--app-background)] p-4 pwa:pt-8 deck:min-h-0 deck:max-w-[480px] deck:rounded-3xl deck:border deck:border-black/10 deck:p-6 deck:shadow-xl deck:backdrop-blur-[14px] deck:dark:border-white/10"
   >
     <header
       class="relative mb-5 flex min-w-0 items-center justify-between gap-3 border-b border-black/10 pb-4 dark:border-white/10"
@@ -43,17 +43,17 @@
     <app-control-panel>
       <div
         vinyl
-        class="relative grid w-full min-w-0 place-items-center deck:col-start-1 deck:row-start-1 deck:row-span-4"
+        class="relative grid w-full min-w-0 place-items-center"
       >
         <button
           app-vinyl
-          class="max-[920px]:!w-full max-[920px]:!h-auto aspect-square"
+          class="!w-full !h-auto aspect-square"
           type="button"
           aria-label="Vinyl record for scratching"
         ></button>
       </div>
       @if (preferences.showPitch()) {
-        <app-pitch-panel pitch class="block min-w-0 deck:col-start-2" layout="bottom" />
+        <app-pitch-panel pitch class="block min-w-0" layout="bottom" />
       }
     </app-control-panel>
   </section>

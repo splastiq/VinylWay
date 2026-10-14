@@ -1,7 +1,7 @@
-<div class="grid min-w-0 gap-4 deck:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] deck:gap-x-8">
-  <app-waveform class="block min-w-0 deck:col-start-2" />
+<div class="grid min-w-0 gap-4">
+  <app-waveform class="block min-w-0" />
   <ng-content select="[vinyl]" />
-  <div class="grid grid-cols-4 gap-2 deck:col-start-2">
+  <div class="grid grid-cols-4 gap-2">
     @for (index of cues.indices(); track index) {
       @let cueTime = cues.times()[index];
       <button
@@ -38,7 +38,7 @@
     }
   </div>
 
-  <div class="grid grid-cols-4 gap-2 deck:col-start-2">
+  <div class="grid grid-cols-4 gap-2">
     <button
       class="min-h-[3.2rem] px-2 py-[0.8rem] rounded-full border-0 [background:linear-gradient(135deg,#ff9958,#ff7b3d)] text-[#1c0d06] transition-[transform,background,opacity] duration-[140ms] disabled:opacity-[0.42] disabled:cursor-not-allowed enabled:hover:-translate-y-px"
       type="button"
