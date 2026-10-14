@@ -1,10 +1,10 @@
-<main class="h-full overflow-y-auto overscroll-none bg-[#f5f1e9] px-4 pt-[calc(env(safe-area-inset-top,0px)_+_1rem)] pb-[calc(env(safe-area-inset-bottom,0px)_+_2rem)] text-neutral-900 dark:bg-[#282828] dark:text-neutral-100">
+<main class="min-h-[100svh] overscroll-none bg-[var(--app-background)] px-4 pt-[calc(env(safe-area-inset-top,0px)_+_1rem)] pb-[calc(env(safe-area-inset-bottom,0px)_+_2rem)] text-neutral-900 dark:text-neutral-100 pwa:fixed pwa:inset-0 pwa:min-h-0 pwa:overflow-x-hidden pwa:overflow-y-auto pwa:pt-[calc(env(safe-area-inset-top,0px)_+_2rem)]">
   <div class="mx-auto max-w-2xl">
     <header class="mb-8 flex items-center justify-between gap-4 border-b border-black/10 pb-4 dark:border-white/10">
       <button type="button" appPointerAction (activated)="router.navigateByUrl('/')" class="flex min-h-11 items-center gap-2 rounded-xl border border-black/10 px-3 text-sm dark:border-white/10" aria-label="Back to player">
         <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to player
       </button>
-      <span class="text-xs font-bold tracking-wider text-neutral-500 dark:text-neutral-400">VIBESKRATCHER</span>
+      <span class="text-xs font-bold tracking-wider text-neutral-500 dark:text-neutral-400">VIBESKRTCH</span>
     </header>
     <p class="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-orange-600 dark:text-orange-300">Version {{ version }}</p>
     <h1 class="mb-3 text-4xl font-bold tracking-tight">What's New</h1>

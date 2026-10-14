@@ -13,5 +13,9 @@ module.exports = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    require('tailwindcss/plugin')(({ addVariant }) => {
+      addVariant('pwa', '@media (display-mode: standalone), (display-mode: fullscreen)');
+    }),
+  ],
 };

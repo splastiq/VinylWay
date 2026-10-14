@@ -70,6 +70,7 @@ export class PreferencesService implements OnDestroy {
     this.isDark.set(dark);
     document.documentElement.classList.toggle('dark', dark);
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+    document.documentElement.style.setProperty('--app-background', background);
     // Safari uses the root canvas behind the status bar and home indicator.
     // Tailwind's ancestor-based dark variant does not match the html element itself.
     document.documentElement.style.backgroundColor = background;
@@ -77,6 +78,7 @@ export class PreferencesService implements OnDestroy {
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', background);
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', dark ? 'dark' : 'light');
   }
 
   toggleSticker(): void {

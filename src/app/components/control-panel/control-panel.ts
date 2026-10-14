@@ -45,10 +45,9 @@ export class ControlPanelComponent implements OnDestroy {
   protected readonly cues = inject(CueService);
   protected readonly formatTime = formatTime;
 
-  async togglePlay(): Promise<void> {
-    this.audio.unlockAudioSync();
+  togglePlay(): void {
     try {
-      await this.audio.togglePlayback();
+      this.audio.togglePlayback();
     } catch {
       // browser blocked audio — trackStatus is set inside the service
     }

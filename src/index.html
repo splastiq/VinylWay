@@ -1,18 +1,36 @@
 <!doctype html>
-<html lang="en" class="h-full overflow-hidden overscroll-none bg-[#f5f1e9]">
+<html lang="en" class="min-h-full overflow-x-clip overscroll-none bg-[var(--app-background,#282828)] pwa:overflow-hidden">
   <head>
     <meta charset="utf-8" />
-    <title>VIBESKRATCHER</title>
+    <title>VIBESKRATCH</title>
     <base href="/" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#282828" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Apply the saved theme before Safari paints the page and its surrounding UI.
+      (() => {
+        let theme = 'system';
+        try { theme = localStorage.getItem('vinyl-way-theme') || 'system'; } catch {}
+        const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        const background = dark ? '#282828' : '#f5f1e9';
+        const root = document.documentElement;
+        root.classList.toggle('dark', dark);
+        root.style.setProperty('--app-background', background);
+        root.style.backgroundColor = background;
+        root.style.colorScheme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]').content = background;
+        document.querySelector('meta[name="color-scheme"]').content = dark ? 'dark' : 'light';
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="VIBESKRATCHER" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-padded-180.png" />
+    <link rel="icon" type="image/x-icon" href="icons/favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
     <link
@@ -26,9 +44,9 @@
     <link rel="manifest" href="manifest.webmanifest" />
   </head>
   <body
-    class="fixed inset-0 m-0 overflow-hidden overscroll-none touch-pan-y font-display bg-[#f5f1e9] dark:bg-[#282828]"
+    class="m-0 min-h-[100svh] overscroll-none touch-pan-y font-display bg-[var(--app-background,#282828)] pwa:overflow-hidden"
   >
-    <app-root class="block h-full overflow-hidden"></app-root>
+    <app-root class="block min-h-[100svh]"></app-root>
     <noscript>Please enable JavaScript to continue using this application.</noscript>
   </body>
 </html>

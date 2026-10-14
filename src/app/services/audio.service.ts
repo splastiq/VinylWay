@@ -32,6 +32,8 @@ export class AudioService implements OnDestroy {
   }
   private demoArtwork: Blob | null = null;
   private demoDisplayName: string | null = null;
+  private demoTitle: string | null = null;
+  private demoArtist: string | null = null;
   private destroyed = false;
   readonly artworkUrl = signal<string | null>(null);
 
@@ -42,15 +44,19 @@ export class AudioService implements OnDestroy {
   }
 
   private async loadMetadata(file: Blob, version: number, demo = false): Promise<void> {
-    const { artwork, displayName } = await extractTrackMetadata(file);
+    const { artwork, displayName, title, artist } = await extractTrackMetadata(file);
     if (this.destroyed) return;
     if (demo) {
       this.demoArtwork = artwork;
       this.demoDisplayName = displayName;
+      this.demoTitle = title;
+      this.demoArtist = artist;
     }
     if (version === this.loadVersion) {
       this.setArtwork(artwork);
       if (displayName) this._trackName.set(displayName);
+      this._trackTitle.set(title);
+      this._trackArtist.set(artist);
     }
   }
 
@@ -59,6 +65,12 @@ export class AudioService implements OnDestroy {
   }
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly firstTouch = () => this.unlockAudioSync();
+  private readonly finishAudioGesture = () => {
+    const context = this._s.audioContext;
+    if (context && context.state !== 'running' && context.state !== 'closed') {
+      this.unlockAudioSync();
+    }
+  };
   // ── Internal mutable state for the audio processor ──────────────────────
   private readonly _s: InternalState = {
     audioContext: null,
@@ -92,6 +104,8 @@ export class AudioService implements OnDestroy {
   private readonly _isDragging = signal(false);
   private readonly _pitchPercent = signal(0);
   private readonly _trackName = signal('No track loaded');
+  private readonly _trackTitle = signal<string | null>(null);
+  private readonly _trackArtist = signal<string | null>(null);
   private readonly _trackId = signal<string | null>(null);
   private readonly _trackStatus = signal('Waiting for a track');
   private readonly _playhead = signal(0);
@@ -102,6 +116,8 @@ export class AudioService implements OnDestroy {
   readonly isDragging = this._isDragging.asReadonly();
   readonly pitchPercent = this._pitchPercent.asReadonly();
   readonly trackName = this._trackName.asReadonly();
+  readonly trackTitle = computed(() => this._trackTitle() || this._trackName());
+  readonly trackArtist = this._trackArtist.asReadonly();
   readonly trackId = this._trackId.asReadonly();
   readonly trackStatus = this._trackStatus.asReadonly();
   readonly playhead = this._playhead.asReadonly();
@@ -152,6 +168,9 @@ export class AudioService implements OnDestroy {
     });
     // iOS unlock fallback: first touch anywhere creates the AudioContext synchronously
     document.addEventListener('touchstart', this.firstTouch, { once: true });
+    // Touch user activation is granted on release, unlike mouse pointerdown.
+    document.addEventListener('pointerup', this.finishAudioGesture, true);
+    document.addEventListener('touchend', this.finishAudioGesture, true);
     void this.restoreTrack();
   }
 
@@ -224,6 +243,8 @@ export class AudioService implements OnDestroy {
     if (this.idleTimer !== null) clearTimeout(this.idleTimer);
     cancelAnimationFrame(this._s.rafId);
     document.removeEventListener('touchstart', this.firstTouch);
+    document.removeEventListener('pointerup', this.finishAudioGesture, true);
+    document.removeEventListener('touchend', this.finishAudioGesture, true);
     if (this._s.audioContext) {
       this._s.audioContext.onstatechange = null;
       void this._s.audioContext.close().catch(() => {});
@@ -375,13 +396,6 @@ export class AudioService implements OnDestroy {
     s.masterGain = masterGain;
   }
 
-  async ensureAudioGraph(): Promise<void> {
-    if (!this._s.audioContext) this._createAudioGraph();
-    if (this._s.audioContext!.state === 'suspended') {
-      await this._s.audioContext!.resume();
-    }
-  }
-
   // ── Track loading ────────────────────────────────────────────────────────
   private decodeTrack(bytes: ArrayBuffer): Promise<AudioBuffer> {
     // Offline decoding does not open the audio output before the first gesture.
@@ -412,6 +426,8 @@ export class AudioService implements OnDestroy {
     this._playhead.set(0);
     this._visualRotation.set(0);
     this._trackName.set(name);
+    this._trackTitle.set(null);
+    this._trackArtist.set(null);
     this._trackId.set(trackId);
     this._trackStatus.set(status);
     this.scheduleIdleSuspend();
@@ -420,6 +436,8 @@ export class AudioService implements OnDestroy {
   async loadTrack(file: File): Promise<void> {
     const version = ++this.loadVersion;
     this._trackName.set('Loading...');
+    this._trackTitle.set(null);
+    this._trackArtist.set(null);
     this._trackStatus.set('Decoding audio');
     try {
       const bytes = await file.arrayBuffer();
@@ -453,6 +471,8 @@ export class AudioService implements OnDestroy {
   async loadDemoTrack(): Promise<void> {
     const version = ++this.loadVersion;
     this._trackName.set('Loading demo...');
+    this._trackTitle.set(null);
+    this._trackArtist.set(null);
     this._trackStatus.set('Loading scratch_tool.mp3');
     try {
       if (this._s.demoBuffer) {
@@ -465,6 +485,8 @@ export class AudioService implements OnDestroy {
         this.trackStorage.save(null);
         this.setArtwork(this.demoArtwork);
         if (this.demoDisplayName) this._trackName.set(this.demoDisplayName);
+        this._trackTitle.set(this.demoTitle);
+        this._trackArtist.set(this.demoArtist);
         return;
       }
 
@@ -523,11 +545,12 @@ export class AudioService implements OnDestroy {
     this._s.seekSmoothingSamples = SEEK_SMOOTHING_SAMPLES;
   }
 
-  async togglePlayback(): Promise<void> {
+  togglePlayback(): void {
     const s = this._s;
     if (!s.buffer) return;
 
-    await this.ensureAudioGraph();
+    // Record intent immediately; a pending iOS resume must not queue toggles.
+    this.unlockAudioSync();
 
     if (!s.isPlaying && !s.isDragging) this.preparePlaybackPosition();
 

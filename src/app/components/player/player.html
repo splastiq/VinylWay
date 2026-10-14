@@ -1,8 +1,8 @@
 <main
-  class="h-full overflow-hidden overscroll-none touch-pan-y bg-[#f5f1e9] dark:bg-[#282828] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] deck:overflow-y-auto deck:px-5 deck:py-6 text-slate-900 dark:text-[#f4efe5] select-none [--disc-size:min(calc(100vw_-_2rem),420px)] [--pitch-track-h:var(--disc-size)] deck:[--disc-size:min(38vw,60vh,26rem)]"
+  class="min-h-[100svh] overscroll-none touch-pan-y bg-[var(--app-background)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pwa:fixed pwa:inset-0 pwa:min-h-0 pwa:overflow-x-hidden pwa:overflow-y-auto deck:px-5 deck:py-6 text-slate-900 dark:text-[#f4efe5] select-none [--disc-size:min(calc(100vw_-_2rem),420px)] [--pitch-track-h:var(--disc-size)] deck:[--disc-size:min(38vw,60vh,26rem)]"
 >
   <section
-    class="mx-auto h-full w-full overflow-x-hidden overflow-y-auto overscroll-none bg-[#f5f1e9] p-4 dark:bg-[#282828] deck:h-auto deck:overflow-visible deck:max-w-[1100px] deck:rounded-3xl deck:border deck:border-black/10 deck:p-6 deck:shadow-xl deck:backdrop-blur-[14px] deck:dark:border-white/10"
+    class="mx-auto min-h-[calc(100svh_-_env(safe-area-inset-top,0px)_-_env(safe-area-inset-bottom,0px))] w-full bg-[var(--app-background)] p-4 pwa:pt-8 deck:min-h-0 deck:max-w-[1100px] deck:rounded-3xl deck:border deck:border-black/10 deck:p-6 deck:shadow-xl deck:backdrop-blur-[14px] deck:dark:border-white/10"
   >
     <header
       class="relative mb-5 flex min-w-0 items-center justify-between gap-3 border-b border-black/10 pb-4 dark:border-white/10"
@@ -10,9 +10,16 @@
       @if (audio.artworkUrl(); as artwork) {
         <img class="h-11 w-11 shrink-0 rounded-md object-cover" [src]="artwork" alt="" draggable="false" (error)="audio.discardArtwork(artwork)" />
       }
-      <p class="min-w-0 flex-1 truncate text-lg font-bold" [attr.title]="audio.trackName()">
-        {{ audio.trackName() }}
-      </p>
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-lg leading-tight" [attr.title]="audio.trackTitle()">
+          {{ audio.trackTitle() }}
+        </p>
+        @if (audio.trackArtist(); as artist) {
+          <p class="mt-1 truncate text-lg font-bold leading-tight text-neutral-600 dark:text-neutral-400" [attr.title]="artist">
+            {{ artist }}
+          </p>
+        }
+      </div>
       <button
         type="button"
         class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-black/10 bg-black/5 hover:bg-black/10 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
