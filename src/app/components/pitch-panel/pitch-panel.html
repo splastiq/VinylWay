@@ -8,7 +8,7 @@
     }
     <div
       #pitchTrack
-      class="relative h-[var(--pitch-track-h)] w-6 rounded-full border border-neutral-400 bg-white touch-none cursor-ns-resize outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-neutral-500 dark:bg-neutral-900 group-[.is-horizontal]:h-6 group-[.is-horizontal]:w-auto group-[.is-horizontal]:flex-1 group-[.is-horizontal]:cursor-ew-resize"
+      class="relative h-[var(--pitch-track-h)] w-6 rounded-full border border-black/10 bg-black/5 touch-none cursor-ns-resize outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-white/[0.12] dark:bg-white/[0.04] group-[.is-horizontal]:h-6 group-[.is-horizontal]:w-auto group-[.is-horizontal]:flex-1 group-[.is-horizontal]:cursor-ew-resize"
       role="slider"
       tabindex="0"
       aria-label="Pitch. Double-tap to reset to zero"
@@ -25,12 +25,15 @@
       (lostpointercapture)="onPitchUp($event)"
       (keydown)="onPitchKey($event)"
     >
+      @for (tick of ticks; track tick) {
+        <span class="pointer-events-none absolute left-1/2 h-px w-2 -translate-x-1/2 -translate-y-1/2 bg-neutral-400/60 dark:bg-neutral-500/60 group-[.is-horizontal]:top-1/2 group-[.is-horizontal]:h-2 group-[.is-horizontal]:w-px" [style.left.%]="layout() === 'bottom' ? tick : null" [style.top.%]="layout() === 'side' ? tick : null" aria-hidden="true"></span>
+      }
       <span
         class="pointer-events-none absolute left-1/2 top-1/2 h-[2px] w-8 -translate-x-1/2 -translate-y-1/2 bg-neutral-500 group-[.is-horizontal]:h-8 group-[.is-horizontal]:w-[2px]"
         aria-hidden="true"
       ></span>
       <span
-        class="pointer-events-none absolute left-1/2 h-3 w-10 -translate-x-1/2 -translate-y-1/2 rounded-sm border border-neutral-600 bg-neutral-200 dark:border-neutral-300 dark:bg-neutral-600 group-[.is-horizontal]:top-1/2 group-[.is-horizontal]:left-0 group-[.is-horizontal]:h-10 group-[.is-horizontal]:w-3"
+        class="pointer-events-none absolute left-1/2 h-2 w-9 -translate-x-1/2 -translate-y-1/2 rounded-md border border-orange-500/40 [background:linear-gradient(135deg,#ff9958,#ff7b3d)] group-[.is-horizontal]:top-1/2 group-[.is-horizontal]:left-0 group-[.is-horizontal]:h-9 group-[.is-horizontal]:w-2"
         [style.top.%]="layout() === 'side' ? audio.pitchThumbTop() : null"
         [style.left.%]="layout() === 'bottom' ? audio.pitchThumbTop() : null"
         aria-hidden="true"

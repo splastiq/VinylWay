@@ -29,19 +29,4 @@ export class SettingsMenuComponent {
     { value: 'system', label: 'System' },
   ] as const;
 
-  protected async onFileChange(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    this.audio.unlockAudioSync();
-    this.closed.emit();
-    await this.audio.loadTrack(file);
-    input.value = '';
-  }
-
-  protected async loadDemo(): Promise<void> {
-    this.audio.unlockAudioSync();
-    this.closed.emit();
-    await this.audio.loadDemoTrack();
-  }
 }

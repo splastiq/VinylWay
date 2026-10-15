@@ -18,6 +18,7 @@ export class PitchPanelComponent {
   protected readonly audio = inject(AudioService);
   readonly pitchRange = this.audio.pitchRange;
   readonly layout = input<'side' | 'bottom'>('side');
+  protected readonly ticks = [10, 20, 30, 40, 60, 70, 80, 90];
 
   @ViewChild('pitchTrack') private trackRef!: ElementRef<HTMLElement>;
   private tapStart: { id: number; x: number; y: number; time: number } | null = null;

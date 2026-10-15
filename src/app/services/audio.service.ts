@@ -12,10 +12,12 @@ import {
 } from './audio.constants';
 import { cubicSample } from './audio.helpers';
 import { extractTrackMetadata } from './artwork.helpers';
+import { KeyLockProcessor } from './key-lock';
 
 
 @Injectable({ providedIn: 'root' })
 export class AudioService implements OnDestroy {
+  private readonly keyLockProcessor = new KeyLockProcessor();
   private readonly trackStorage = inject(TrackStorageService);
   private readonly preferences = inject(PreferencesService);
   readonly pitchRange = this.preferences.pitchRange.asReadonly();
@@ -126,14 +128,33 @@ export class AudioService implements OnDestroy {
   readonly isReversed = signal(false);
   readonly audioReady = signal(false);
   readonly isMuted = signal(false);
+  readonly volume = signal(100);
+  readonly keyLock = signal(false);
+
+  setVolume(value: number): void {
+    if (!Number.isFinite(value)) return;
+    this.volume.set(clamp(value, 0, 100));
+    this.updateMasterGain();
+    try { localStorage.setItem('vinyl-way-volume', String(this.volume())); } catch {}
+  }
+
+  toggleKeyLock(): void {
+    this.keyLock.update(value => !value);
+    this._scheduleSmoothing();
+    try { localStorage.setItem('vinyl-way-key-lock', String(this.keyLock())); } catch {}
+  }
 
   setMuted(muted: boolean): void {
     this.isMuted.set(muted);
+    this.updateMasterGain();
+  }
+
+  private updateMasterGain(): void {
     const { audioContext, masterGain } = this._s;
     if (!audioContext || !masterGain) return;
     const now = audioContext.currentTime;
     masterGain.gain.cancelScheduledValues(now);
-    masterGain.gain.setTargetAtTime(muted ? 0 : 1, now, 0.003);
+    masterGain.gain.setTargetAtTime(this.isMuted() ? 0 : this.volume() / 100, now, 0.003);
   }
 
   readonly duration = computed(() => this._buffer()?.duration ?? 0);
@@ -159,6 +180,11 @@ export class AudioService implements OnDestroy {
   constructor() {
     try {
       this.isLooping.set(localStorage.getItem('vinyl-way-loop') !== 'disabled');
+      this.keyLock.set(localStorage.getItem('vinyl-way-key-lock') === 'true');
+      const savedVolume = localStorage.getItem('vinyl-way-volume');
+      if (savedVolume !== null && Number.isFinite(Number(savedVolume))) {
+        this.volume.set(clamp(Number(savedVolume), 0, 100));
+      }
     } catch {
       // Keep the default when browser storage is unavailable.
     }
@@ -292,7 +318,7 @@ export class AudioService implements OnDestroy {
     }
     const processor = ctx.createScriptProcessor(1024, 1, 2);
     const masterGain = ctx.createGain();
-    masterGain.gain.value = this.isMuted() ? 0 : 1;
+    masterGain.gain.value = this.isMuted() ? 0 : this.volume() / 100;
     const s = this._s;
 
     processor.onaudioprocess = (event: AudioProcessingEvent) => {
@@ -335,8 +361,17 @@ export class AudioService implements OnDestroy {
 
         const pos = ph * srcRate;
         const amp = Math.min(1, Math.pow(Math.abs(speed), 0.35));
-        let fl = cubicSample(chL, pos) * amp;
-        let fr = cubicSample(chR, pos) * amp;
+        let fl: number;
+        let fr: number;
+        if (this.keyLock() && s.isPlaying && !s.isDragging && !this.motorRamp) {
+          this.keyLockProcessor.render(chL, chR, pos, srcRate / ctx.sampleRate, Math.sign(speed), this.isLooping());
+          fl = this.keyLockProcessor.left * amp;
+          fr = this.keyLockProcessor.right * amp;
+        } else {
+          this.keyLockProcessor.reset();
+          fl = cubicSample(chL, pos) * amp;
+          fr = cubicSample(chR, pos) * amp;
+        }
 
         if (s.seekSmoothingSamples > 0) {
           const blend = 1 - s.seekSmoothingSamples / SEEK_SMOOTHING_SAMPLES;
@@ -404,6 +439,7 @@ export class AudioService implements OnDestroy {
   }
 
   private _applyBuffer(buffer: AudioBuffer, name: string, status: string, trackId: string): void {
+    this.keyLockProcessor.reset();
     this.motorRamp = null;
     this.setArtwork(null);
     const s = this._s;
@@ -509,8 +545,18 @@ export class AudioService implements OnDestroy {
   }
 
   // ── Playback controls ────────────────────────────────────────────────────
+  private bendSlower = false;
+  private bendFaster = false;
+
+  setPitchBend(direction: -1 | 1, held: boolean): void {
+    if (direction === -1) this.bendSlower = held;
+    else this.bendFaster = held;
+    this.setPitchPercent(this._s.pitchPercent);
+  }
+
   private _baseSpeed(): number {
-    return (1 + this._s.pitchPercent / 100) * (this.isReversed() ? -1 : 1);
+    const bend = Number(this.bendFaster) - Number(this.bendSlower);
+    return (1 + this._s.pitchPercent / 100) * (1 + bend * 0.08) * (this.isReversed() ? -1 : 1);
   }
 
   toggleLoop(): void {
@@ -542,12 +588,14 @@ export class AudioService implements OnDestroy {
   }
 
   private _scheduleSmoothing(): void {
+    this.keyLockProcessor.reset();
     this._s.seekSmoothingSamples = SEEK_SMOOTHING_SAMPLES;
   }
 
   togglePlayback(): void {
     const s = this._s;
     if (!s.buffer) return;
+    this.keyLockProcessor.reset();
 
     // Record intent immediately; a pending iOS resume must not queue toggles.
     this.unlockAudioSync();

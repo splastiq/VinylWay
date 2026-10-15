@@ -6,12 +6,15 @@ import { PreferencesService } from '../../services/preferences.service';
 import { AudioService } from '../../services/audio.service';
 import { SettingsMenuComponent } from '../settings-menu/settings-menu';
 import { PointerActionDirective } from '../../directives/pointer-action.directive';
+import { TrackMenuComponent } from '../track-menu/track-menu';
+import { AudioNoticeComponent } from '../audio-notice/audio-notice';
+import { PitchBendComponent } from '../pitch-bend/pitch-bend';
 
 @Component({
   selector: 'app-player',
   templateUrl: './player.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [VinylComponent, PitchPanelComponent, ControlPanelComponent, SettingsMenuComponent, PointerActionDirective],
+  imports: [VinylComponent, PitchPanelComponent, ControlPanelComponent, SettingsMenuComponent, TrackMenuComponent, AudioNoticeComponent, PitchBendComponent, PointerActionDirective],
 })
 export class PlayerComponent implements OnDestroy {
   protected readonly audio = inject(AudioService);
@@ -23,6 +26,11 @@ export class PlayerComponent implements OnDestroy {
   };
 
   constructor() {
+    try {
+      this.showAudioNotice.set(localStorage.getItem('vibeskratcher-audio-notice') !== 'seen');
+    } catch {
+      this.showAudioNotice.set(true);
+    }
     document.addEventListener('gesturestart', this.preventMobileZoom, { passive: false });
     document.addEventListener('gesturechange', this.preventMobileZoom, { passive: false });
     document.addEventListener('dblclick', this.preventMobileZoom, { passive: false });
@@ -35,8 +43,20 @@ export class PlayerComponent implements OnDestroy {
   }
 
   protected toggleMenu(): void {
+    this.trackMenuOpen.set(false);
     this.menuOpen.update((value) => !value);
+  }
+  protected toggleTrackMenu(): void {
+    this.menuOpen.set(false);
+    this.trackMenuOpen.update((value) => !value);
+  }
+
+  protected dismissAudioNotice(): void {
+    this.showAudioNotice.set(false);
+    try { localStorage.setItem('vibeskratcher-audio-notice', 'seen'); } catch {}
   }
   protected readonly preferences = inject(PreferencesService);
   protected readonly menuOpen = signal(false);
+  protected readonly trackMenuOpen = signal(false);
+  protected readonly showAudioNotice = signal(false);
 }

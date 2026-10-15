@@ -1,6 +1,7 @@
 <div class="grid min-w-0 gap-4">
   <app-waveform class="block min-w-0" />
   <ng-content select="[vinyl]" />
+  <ng-content select="[pitch]" />
   <div class="grid grid-cols-4 gap-2">
     @for (index of cues.indices(); track index) {
       @let cueTime = cues.times()[index];
@@ -94,5 +95,4 @@
       <span class="block text-[10px] font-bold">REV</span>
     </button>
   </div>
-  <ng-content select="[pitch]" />
 </div>

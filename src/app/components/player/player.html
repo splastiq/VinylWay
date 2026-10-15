@@ -7,6 +7,7 @@
     <header
       class="relative mb-5 flex min-w-0 items-center justify-between gap-3 border-b border-black/10 pb-4 dark:border-white/10"
     >
+      <button type="button" class="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-orange-500" aria-label="Choose track" aria-controls="track-menu" [attr.aria-expanded]="trackMenuOpen()" appPointerAction (activated)="toggleTrackMenu()">
       @if (audio.artworkUrl(); as artwork) {
         <img class="h-11 w-11 shrink-0 rounded-md object-cover" [src]="artwork" alt="" draggable="false" (error)="audio.discardArtwork(artwork)" />
       }
@@ -20,9 +21,10 @@
           </p>
         }
       </div>
+      </button>
       <button
         type="button"
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-black/10 bg-black/5 hover:bg-black/10 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
+        class="flex h-11 w-11 shrink-0 items-center justify-center border-0 bg-transparent text-2xl leading-none text-neutral-500 outline-none hover:opacity-70 focus-visible:ring-2 focus-visible:ring-orange-500 dark:text-neutral-400"
         aria-label="Settings"
         aria-controls="player-menu"
         [attr.aria-expanded]="menuOpen()"
@@ -30,14 +32,15 @@
         (activated)="toggleMenu()"
       >
         <i
-          class="bi"
-          [class.bi-list]="!menuOpen()"
-          [class.bi-x-lg]="menuOpen()"
+          class="bi bi-gear"
           aria-hidden="true"
         ></i>
       </button>
       @if (menuOpen()) {
         <app-settings-menu (closed)="menuOpen.set(false)" />
+      }
+      @if (trackMenuOpen()) {
+        <app-track-menu (closed)="trackMenuOpen.set(false)" />
       }
     </header>
     <app-control-panel>
@@ -51,6 +54,8 @@
           type="button"
           aria-label="Vinyl record for scratching"
         ></button>
+        <app-pitch-bend class="absolute bottom-0 left-0" [direction]="-1" />
+        <app-pitch-bend class="absolute bottom-0 right-0" [direction]="1" />
       </div>
       @if (preferences.showPitch()) {
         <app-pitch-panel pitch class="block min-w-0" layout="bottom" />
@@ -58,3 +63,6 @@
     </app-control-panel>
   </section>
 </main>
+@if (showAudioNotice()) {
+  <app-audio-notice (dismissed)="dismissAudioNotice()" />
+}
