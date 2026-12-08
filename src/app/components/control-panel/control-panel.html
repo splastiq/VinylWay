@@ -65,7 +65,7 @@
     }
   </div>
 
-  <div class="grid grid-cols-4 gap-2">
+  <div class="grid gap-2" [class.grid-cols-4]="!preferences.showLoop()" [class.grid-cols-5]="preferences.showLoop()">
     <button
       class="min-h-[3.2rem] px-2 py-[0.8rem] rounded-full border-0 [background:linear-gradient(135deg,#ff9958,#ff7b3d)] text-[#1c0d06] transition-[transform,background,opacity] duration-[140ms] disabled:opacity-[0.42] disabled:cursor-not-allowed enabled:hover:-translate-y-px"
       type="button"
@@ -120,5 +120,17 @@
       <i class="bi bi-arrow-left" aria-hidden="true"></i>
       <span class="block text-[10px] font-bold">REV</span>
     </button>
+    @if (preferences.showLoop()) {
+      <button type="button" class="min-h-[3.2rem] rounded-full border border-black/10 bg-black/5 px-1 py-2 text-slate-900 disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-[#f4efe5] aria-pressed:border-orange-500 aria-pressed:bg-orange-500/20 aria-pressed:text-orange-600 dark:aria-pressed:text-orange-300"
+        [disabled]="!audio.buffer()" [attr.aria-pressed]="!!audio.activeLoop()"
+        [attr.aria-label]="audio.activeLoop() ? 'Exit loop' : 'Set ' + preferences.loopBars() + '-bar loop'"
+        appPointerAction (activated)="audio.toggleRegionLoop(analysis.analysis()?.bpm, preferences.loopBars())">
+        <i class="bi bi-repeat" aria-hidden="true"></i>
+        <span class="block text-[10px] font-bold">LOOP</span>
+      </button>
+    }
   </div>
+  @if (audio.loopMessage()) {
+    <p role="status" class="text-center text-xs text-neutral-500 dark:text-neutral-400">{{ audio.loopMessage() }}</p>
+  }
 </div>

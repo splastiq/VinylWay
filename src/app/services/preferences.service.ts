@@ -14,6 +14,8 @@ export class PreferencesService implements OnDestroy {
   readonly showWaveform = signal(true);
   readonly coloredWaveform = signal(true);
   readonly showPitchBend = signal(false);
+  readonly showLoop = signal(true);
+  readonly loopBars = signal<4 | 8 | 16 | 32>(8);
   private readonly media = window.matchMedia('(prefers-color-scheme: dark)');
   private readonly onSystemChange = () => this.applyTheme();
 
@@ -28,6 +30,9 @@ export class PreferencesService implements OnDestroy {
       this.showWaveform.set(localStorage.getItem('vinyl-way-waveform') !== 'hidden');
       this.coloredWaveform.set(localStorage.getItem('vinyl-way-colored-waveform') !== 'disabled');
       this.showPitchBend.set(localStorage.getItem('vinyl-way-pitch-bend') === 'visible');
+      this.showLoop.set(localStorage.getItem('vinyl-way-show-loop') !== 'hidden');
+      const bars = Number(localStorage.getItem('vinyl-way-loop-bars'));
+      if (bars === 4 || bars === 8 || bars === 16 || bars === 32) this.loopBars.set(bars);
       const range = Number(localStorage.getItem('vinyl-way-pitch-range'));
       if (range === 8 || range === 16 || range === 50 || range === 100) this.pitchRange.set(range);
     } catch {
@@ -86,6 +91,17 @@ export class PreferencesService implements OnDestroy {
     try {
       localStorage.setItem('vinyl-way-cue-count', String(count));
     } catch {}
+  }
+
+  toggleLoopButton(): void {
+    this.showLoop.update(value => !value);
+    try { localStorage.setItem('vinyl-way-show-loop', this.showLoop() ? 'visible' : 'hidden'); } catch {}
+  }
+
+  setLoopBars(bars: number): void {
+    if (bars !== 4 && bars !== 8 && bars !== 16 && bars !== 32) return;
+    this.loopBars.set(bars);
+    try { localStorage.setItem('vinyl-way-loop-bars', String(bars)); } catch {}
   }
 
   setPitchRange(range: number): void {

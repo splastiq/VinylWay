@@ -85,6 +85,8 @@ export class WaveformComponent {
   private readonly revealRef = viewChild.required<ElementRef<HTMLDivElement>>('reveal');
   private readonly progressRef = viewChild.required<ElementRef<HTMLCanvasElement>>('progress');
   private readonly zoomRef = viewChild.required<ElementRef<HTMLCanvasElement>>('zoom');
+  private readonly loopHighlightRef = viewChild.required<ElementRef<HTMLDivElement>>('loopHighlight');
+  private loopPlacement = '';
   private readonly cursorRef = viewChild<ElementRef<HTMLDivElement>>('cursor');
   private readonly cueRefs = viewChildren<ElementRef<HTMLDivElement>>('cueMarker');
 
@@ -115,6 +117,11 @@ export class WaveformComponent {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+
+    effect(() => {
+      this.audio.activeLoop();
+      untracked(() => this.scheduleRender());
+    });
 
     // Peaks are computed by TrackAnalysisService, so hiding/showing the
     // waveform never recomputes them.
@@ -245,7 +252,11 @@ export class WaveformComponent {
     const frame = this.audio.lastFrame();
     const duration = frame.duration;
     const width = this.width;
-    if (duration <= 0 || width <= 0) return;
+    if (duration <= 0 || width <= 0) {
+      this.loopHighlightRef().nativeElement.style.visibility = 'hidden';
+      this.loopPlacement = '';
+      return;
+    }
     const peaks = this.peaks;
     const playhead = frame.playhead;
 
@@ -290,6 +301,7 @@ export class WaveformComponent {
     }
 
     this.placeMarkers(playhead, width);
+    this.placeLoopHighlight(width);
     if (this.zoomAmount !== this.zoomTo) this.scheduleRender();
   }
 
@@ -418,5 +430,25 @@ export class WaveformComponent {
     this.placed.set(el, x);
     el.style.transform = `translateX(${x}px)`;
     return true;
+  }
+
+  private placeLoopHighlight(width: number): void {
+    const region = this.audio.activeLoop();
+    const el = this.loopHighlightRef().nativeElement;
+    const start = region ? Math.max(region.start, this.viewStart) : 0;
+    const end = region ? Math.min(region.end, this.viewStart + this.viewSpan) : 0;
+    if (!region || end <= start) {
+      if (this.loopPlacement !== 'hidden') el.style.visibility = 'hidden';
+      this.loopPlacement = 'hidden';
+      return;
+    }
+    const left = (start - this.viewStart) / this.viewSpan * width;
+    const span = (end - start) / this.viewSpan * width;
+    const placement = `${left}:${span}`;
+    if (this.loopPlacement === placement) return;
+    this.loopPlacement = placement;
+    el.style.transform = `translateX(${left}px)`;
+    el.style.width = `${span}px`;
+    el.style.visibility = 'visible';
   }
 }

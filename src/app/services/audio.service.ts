@@ -1,5 +1,6 @@
 import { Injectable, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { PreferencesService } from './preferences.service';
+import { createLoopRegion, wrapLoopPosition, LoopRegion } from './loop.helpers';
 import { TrackStorageService } from './track-storage.service';
 import { clamp, normalizeAngleDelta } from '../utils/math.utils';
 import { formatTime } from '../utils/format.utils';
@@ -151,6 +152,39 @@ export class AudioService implements OnDestroy {
   readonly trackStatus = this._trackStatus.asReadonly();
   readonly playhead = this._playhead.asReadonly();
   readonly isLooping = signal(true);
+  readonly activeLoop = signal<LoopRegion | null>(null);
+  readonly loopMessage = signal('');
+  private loopChannels: [Float32Array, Float32Array] | null = null;
+
+  clearRegionLoop(): void {
+    this.activeLoop.set(null);
+    this.loopChannels = null;
+    this.loopMessage.set('');
+    this.keyLockProcessor.reset();
+  }
+
+  toggleRegionLoop(bpm: number | null | undefined, bars: number): void {
+    if (this.activeLoop()) { this.clearRegionLoop(); return; }
+    const buffer = this._s.buffer;
+    if (!buffer) return;
+    if (!bpm || !Number.isFinite(bpm) || bpm <= 0) {
+      this.loopMessage.set('Loop unavailable: BPM has not been detected.');
+      return;
+    }
+    const region = createLoopRegion(this._s.playhead, buffer.duration, bpm, bars);
+    if (!region) {
+      this.loopMessage.set('Not enough track remaining for ' + bars + ' bars.');
+      return;
+    }
+    const first = Math.floor(region.start * buffer.sampleRate);
+    const last = Math.min(buffer.length, Math.ceil(region.end * buffer.sampleRate));
+    const left = buffer.getChannelData(0).subarray(first, last);
+    const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1).subarray(first, last) : left;
+    this.loopChannels = [left, right];
+    this.activeLoop.set(region);
+    this.loopMessage.set('Loop active: ' + bars + ' bars.');
+    this._scheduleSmoothing();
+  }
   readonly isReversed = signal(false);
   readonly audioReady = signal(false);
   readonly isMuted = signal(false);
@@ -414,6 +448,8 @@ export class AudioService implements OnDestroy {
       // Signal reads and loop-invariant values are hoisted out of the
       // per-sample loop (≈48k iterations per second).
       const looping = this.isLooping();
+      const region = this.activeLoop();
+      const regionChannels = this.loopChannels;
       const keyLockEnabled = this.keyLock();
       const outputRate = ctx.sampleRate;
       const keyLockStep = srcRate / outputRate;
@@ -422,8 +458,15 @@ export class AudioService implements OnDestroy {
 
       for (let i = 0; i < outL.length; i++) {
         speed = this.motorRamp ? this.advanceMotorRamp() : speed + step;
+        if (region && !s.isDragging && (s.isPlaying || this.motorRamp) &&
+            ((speed > 0 && (ph >= region.end || ph < region.start)) ||
+             (speed < 0 && (ph <= region.start || ph > region.end)))) {
+          const wrapped = wrapLoopPosition(ph, region, speed);
+          s.lastVisualPlayhead += wrapped - ph;
+          ph = wrapped;
+        }
         if ((ph <= 0 && speed < 0) || (ph >= duration && speed > 0)) {
-          if (looping && (s.isPlaying || this.motorRamp) && !s.isDragging) {
+          if (!region && looping && (s.isPlaying || this.motorRamp) && !s.isDragging) {
             const offset = speed < 0 ? duration : -duration;
             ph += offset;
             s.lastVisualPlayhead += offset;
@@ -447,7 +490,11 @@ export class AudioService implements OnDestroy {
         let fl: number;
         let fr: number;
         if (keyLockEnabled && s.isPlaying && !s.isDragging && !this.motorRamp) {
-          this.keyLockProcessor.render(chL, chR, pos, keyLockStep, Math.sign(speed), looping);
+          if (region && regionChannels) {
+            this.keyLockProcessor.render(regionChannels[0], regionChannels[1], pos - Math.floor(region.start * srcRate), keyLockStep, Math.sign(speed), true);
+          } else {
+            this.keyLockProcessor.render(chL, chR, pos, keyLockStep, Math.sign(speed), looping);
+          }
           fl = this.keyLockProcessor.left * amp;
           fr = this.keyLockProcessor.right * amp;
         } else {
@@ -473,7 +520,7 @@ export class AudioService implements OnDestroy {
 
       const reachedBoundary =
         (ph >= duration && s.targetSpeed > 0.001) || (ph <= 0 && s.targetSpeed < -0.001);
-      if (reachedBoundary && !looping && !s.isDragging) {
+      if (reachedBoundary && !region && !looping && !s.isDragging) {
         s.isPlaying = false;
         s.targetSpeed = 0;
         speed = 0;
@@ -522,6 +569,7 @@ export class AudioService implements OnDestroy {
   }
 
   private _applyBuffer(buffer: AudioBuffer, name: string, status: string, trackId: string): void {
+    this.clearRegionLoop();
     this.keyLockProcessor.reset();
     this.motorRamp = null;
     this.setArtwork(null);
@@ -715,6 +763,8 @@ export class AudioService implements OnDestroy {
   seekTo(time: number): void {
     const s = this._s;
     if (!s.buffer) return;
+    const region = this.activeLoop();
+    if (region && (time < region.start || time >= region.end)) this.clearRegionLoop();
     s.playhead = clamp(time, 0, s.buffer.duration);
     s.lastVisualPlayhead = s.playhead;
     this._scheduleSmoothing();
@@ -723,6 +773,7 @@ export class AudioService implements OnDestroy {
   }
 
   rewindToStart(): void {
+    this.clearRegionLoop();
     this.motorRamp = null;
     const s = this._s;
     if (!s.buffer) return;

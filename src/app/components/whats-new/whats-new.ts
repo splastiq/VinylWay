@@ -16,6 +16,12 @@ export class WhatsNewComponent {
   protected readonly version = APP_VERSION;
   protected readonly sourceUrl = 'https://github.com/splastiq/vibeskrtch';
   protected readonly releases = [
+    { version: '1.10.0', title: 'Stay in the loop.', changes: [
+      'Active bar loops are highlighted in lime green on the waveform, including while zooming and scratching.',
+      'Set a 4/4 bar loop from the current playhead using the LOOP button; press again to exit. Choose 4, 8 (default), 16 or 32 bars and toggle button visibility in settings. Requires detected track BPM and enough remaining audio.',
+      'Loop settings follow Theme: choose the length first, then show or hide the LOOP button. Both preferences are remembered.',
+      'Bar loops are independent of Repeat Track, follow pitch and reverse playback, and clear when loading a track, rewinding or seeking outside the loop.',
+    ] },
     { version: '1.9.0', title: 'Nudge the label.', changes: [
       'Move around the center label clockwise to temporarily speed up playback by 8%, or counterclockwise to slow it down by 8%.',
       'Playback returns to the pitch setting when you release the label or stop moving for 140 milliseconds. The outer record surface still controls scratching.',
