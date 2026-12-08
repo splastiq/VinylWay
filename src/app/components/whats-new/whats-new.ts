@@ -16,6 +16,10 @@ export class WhatsNewComponent {
   protected readonly version = APP_VERSION;
   protected readonly sourceUrl = 'https://github.com/splastiq/vibeskrtch';
   protected readonly releases = [
+    { version: '1.9.0', title: 'Nudge the label.', changes: [
+      'Move around the center label clockwise to temporarily speed up playback by 8%, or counterclockwise to slow it down by 8%.',
+      'Playback returns to the pitch setting when you release the label or stop moving for 140 milliseconds. The outer record surface still controls scratching.',
+    ] },
     { version: '1.8.0', title: 'Know what you play.', changes: [
       'Automatic key and BPM detection for every track, shown above the waveform in Camelot and musical notation (for example, 128 BPM · 8A · Am).',
       'BPM follows the pitch fader, like in DJ software.',
