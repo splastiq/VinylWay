@@ -62,6 +62,12 @@ npx ng e2e
 
 Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
 
+## License
+
+VIBESKRTCH is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
+
+Key and BPM detection uses [Essentia.js](https://github.com/MTG/essentia.js) by the Music Technology Group, Universitat Pompeu Fabra, which is also distributed under the AGPL-3.0. Because the app is served over a network, anyone who uses a deployed instance is entitled to its complete source code, including any modifications.
+
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

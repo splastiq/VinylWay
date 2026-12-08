@@ -10,6 +10,25 @@ export interface TrackMetadata {
 }
 
 /**
+ * Worker → main thread payload. Artwork travels as a transferable ArrayBuffer:
+ * WebKit has a history of Blobs that become unreadable after crossing threads.
+ */
+export interface SerializedTrackMetadata extends Omit<TrackMetadata, 'artwork'> {
+  artworkBytes: ArrayBuffer | null;
+  artworkType: string | null;
+}
+
+export interface ArtworkWorkerRequest {
+  id: number;
+  bytes: ArrayBuffer;
+  mimeType: string;
+}
+
+export type ArtworkWorkerResponse =
+  | { id: number; metadata: SerializedTrackMetadata; error?: undefined }
+  | { id: number; error: string; metadata?: undefined };
+
+/**
  * The label is at most ~140 CSS px (≈280 device px), so 512 px keeps it crisp
  * while a 3000×3000 cover would cost ~36 MB of decoded texture per layer.
  */
@@ -24,6 +43,10 @@ export const EMPTY_METADATA: TrackMetadata = {
   title: null,
   artist: null,
 };
+
+export function describeError(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+}
 
 /** Downscales with OffscreenCanvas; returns `null` when unavailable or failed. */
 export async function downscaleWithOffscreenCanvas(blob: Blob): Promise<Blob | null> {
@@ -52,28 +75,37 @@ export async function downscaleWithOffscreenCanvas(blob: Blob): Promise<Blob | n
   }
 }
 
-export async function readTrackMetadata(file: Blob): Promise<TrackMetadata> {
-  try {
-    const { parseBlob, selectCover } = await import('music-metadata');
-    const metadata = await parseBlob(file, { duration: false });
-    const artist = metadata.common.artist?.trim() || null;
-    const title = metadata.common.title?.trim() || null;
-    const displayName = artist && title ? `${artist} - ${title}` : null;
-    const picture = selectCover(metadata.common.picture);
-    if (!picture || !SUPPORTED_FORMATS.includes(picture.format)) {
-      return { ...EMPTY_METADATA, displayName, title, artist };
-    }
-    const original = new Blob([new Uint8Array(picture.data).buffer], { type: picture.format });
-    const resized = await downscaleWithOffscreenCanvas(original);
-    return {
-      artwork: resized ?? original,
-      artworkResized: resized !== null,
-      displayName,
-      title,
-      artist,
-    };
-  } catch {
-    // Missing or malformed metadata must not prevent audio playback.
-    return EMPTY_METADATA;
+/**
+ * Parses tags and cover. Throws on failure so callers can fall back to another
+ * strategy instead of silently showing the filename.
+ */
+export async function parseTrackMetadata(
+  source: Blob | Uint8Array,
+  mimeType = '',
+): Promise<TrackMetadata> {
+  const { parseBlob, parseBuffer, selectCover } = await import('music-metadata');
+  const metadata =
+    source instanceof Uint8Array
+      ? await parseBuffer(
+          source,
+          { mimeType: mimeType || undefined, size: source.length },
+          { duration: false },
+        )
+      : await parseBlob(source, { duration: false });
+  const artist = metadata.common.artist?.trim() || null;
+  const title = metadata.common.title?.trim() || null;
+  const displayName = artist && title ? `${artist} - ${title}` : null;
+  const picture = selectCover(metadata.common.picture);
+  if (!picture || !SUPPORTED_FORMATS.includes(picture.format)) {
+    return { ...EMPTY_METADATA, displayName, title, artist };
   }
+  const original = new Blob([new Uint8Array(picture.data).buffer], { type: picture.format });
+  const resized = await downscaleWithOffscreenCanvas(original);
+  return {
+    artwork: resized ?? original,
+    artworkResized: resized !== null,
+    displayName,
+    title,
+    artist,
+  };
 }

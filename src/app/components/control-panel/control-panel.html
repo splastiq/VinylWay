@@ -1,5 +1,31 @@
 <div class="grid min-w-0 gap-4">
-  <app-waveform class="block min-w-0" />
+  <div class="grid min-w-0 gap-2">
+    <div
+      class="flex items-center justify-between gap-3 text-sm tabular-nums text-slate-600 dark:text-[rgba(244,239,229,0.72)]"
+    >
+      <span>{{ audio.currentTimeText() }}</span>
+      @if (audio.buffer()) {
+        <span class="min-w-0 truncate text-xs font-bold tracking-wide" aria-live="polite">
+          @if (analysis.bpmText(); as bpm) {
+            <span>{{ bpm }} BPM</span>
+          }
+          @if (analysis.bpmText() && analysis.keyText()) {
+            <span class="opacity-50"> · </span>
+          }
+          @if (analysis.keyText(); as key) {
+            <span>{{ key }}</span>
+          }
+          @if (analysis.analyzing()) {
+            <span class="font-normal opacity-60">Analyzing…</span>
+          }
+        </span>
+      }
+      <span>{{ audio.durationText() }}</span>
+    </div>
+    @if (preferences.showWaveform()) {
+      <app-waveform class="block min-w-0" />
+    }
+  </div>
   <ng-content select="[vinyl]" />
   <ng-content select="[pitch]" />
   <div class="grid grid-cols-4 gap-2">

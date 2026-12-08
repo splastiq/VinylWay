@@ -14,14 +14,47 @@ import {
 import { AudioService } from '../../services/audio.service';
 import { CueService } from '../../services/cue.service';
 import { PreferencesService } from '../../services/preferences.service';
+import { TrackAnalysisService } from '../../services/track-analysis.service';
 import { clamp } from '../../utils/math.utils';
 import { WaveformPeaks } from './waveform-peaks';
-import { computePeaks } from './waveform-peaks.client';
 
 const SCRATCH_WINDOW_SECONDS = 5;
 const ZOOM_MS = 200;
 const PROGRESS_COLOR = '#ff7b3d';
 const waveColorFor = (dark: boolean) => (dark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.35)');
+
+/** A flat CSS colour, or the spectral (RGB 3-band) palette at a given opacity. */
+type Paint = string | { readonly alpha: number };
+const SPECTRAL_PLAYED: Paint = { alpha: 1 };
+/** Unplayed part is dimmed, as in Traktor. */
+const SPECTRAL_UNPLAYED: Paint = { alpha: 0.45 };
+
+/** 4 levels per channel → 64 colours, so a frame needs at most 64 fills. */
+const LEVELS = 4;
+const LEVEL_VALUES = [0, 0.38, 0.7, 1];
+
+function buildPalette(dark: boolean): string[] {
+  // Slightly darker on the light theme so pure green/yellow stay readable.
+  const gain = dark ? 1 : 0.78;
+  const palette: string[] = [];
+  for (let r = 0; r < LEVELS; r++) {
+    for (let g = 0; g < LEVELS; g++) {
+      for (let b = 0; b < LEVELS; b++) {
+        const c = (level: number) => Math.round(255 * LEVEL_VALUES[level] * gain);
+        palette.push(`rgb(${c(r)},${c(g)},${c(b)})`);
+      }
+    }
+  }
+  return palette;
+}
+
+/** Hue from the band balance (R = low, G = mid, B = high); loudness is the column height. */
+function paletteIndex(low: number, mid: number, high: number): number {
+  const max = Math.max(low, mid, high);
+  if (max < 4) return LEVELS ** 3 - 1; // near-silence: neutral
+  const q = (v: number) => Math.min(LEVELS - 1, Math.round((v / max) * (LEVELS - 1)));
+  return q(low) * LEVELS * LEVELS + q(mid) * LEVELS + q(high);
+}
 
 /**
  * Lightweight waveform optimized for iPad (Retina, WebKit):
@@ -45,6 +78,7 @@ export class WaveformComponent {
   protected readonly audio = inject(AudioService);
   protected readonly cues = inject(CueService);
   private readonly preferences = inject(PreferencesService);
+  private readonly analysis = inject(TrackAnalysisService);
 
   private readonly containerRef = viewChild.required<ElementRef<HTMLDivElement>>('container');
   private readonly baseRef = viewChild.required<ElementRef<HTMLCanvasElement>>('base');
@@ -56,8 +90,10 @@ export class WaveformComponent {
 
   private ready = false;
   private peaks: WaveformPeaks | null = null;
-  private peaksFor: AudioBuffer | null = null;
   private waveColor = waveColorFor(false);
+  private colored = true;
+  private palette = buildPalette(false);
+  private readonly paths: (Path2D | null)[] = new Array(LEVELS ** 3).fill(null);
   private width = 0;
   private overviewDirty = true;
 
@@ -80,13 +116,23 @@ export class WaveformComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
 
+    // Peaks are computed by TrackAnalysisService, so hiding/showing the
+    // waveform never recomputes them.
     effect(() => {
-      const buffer = this.audio.buffer();
-      untracked(() => void this.loadPeaks(buffer));
+      const peaks = this.analysis.peaks();
+      untracked(() => {
+        this.peaks = peaks;
+        if (!peaks) this.clearCanvases();
+        this.overviewDirty = true;
+        this.scheduleRender();
+      });
     });
 
     effect(() => {
-      this.waveColor = waveColorFor(this.preferences.isDark());
+      const dark = this.preferences.isDark();
+      this.colored = this.preferences.coloredWaveform();
+      this.waveColor = waveColorFor(dark);
+      this.palette = buildPalette(dark);
       this.overviewDirty = true;
       untracked(() => this.scheduleRender());
     });
@@ -153,19 +199,7 @@ export class WaveformComponent {
     this.audio.seekTo(this.viewStart + ratio * span);
   }
 
-  // ── Data & layout ────────────────────────────────────────────────────────
-  private async loadPeaks(buffer: AudioBuffer | null): Promise<void> {
-    this.peaks = null;
-    this.peaksFor = buffer;
-    this.clearCanvases();
-    if (!buffer) return;
-    const peaks = await computePeaks(buffer);
-    if (this.peaksFor !== buffer) return;
-    this.peaks = peaks;
-    this.overviewDirty = true;
-    this.scheduleRender();
-  }
-
+  // ── Layout ───────────────────────────────────────────────────────────────
   private resize(width: number, height: number): void {
     const dpr = window.devicePixelRatio || 1;
     const w = Math.max(1, Math.round(width * dpr));
@@ -243,8 +277,9 @@ export class WaveformComponent {
       this.setZoomMode(true);
       if (peaks) {
         this.drawColumns(
-          this.zoomRef().nativeElement, peaks, this.viewStart, this.viewSpan,
-          playhead, PROGRESS_COLOR, this.waveColor,
+          this.zoomRef().nativeElement, peaks, this.viewStart, this.viewSpan, playhead,
+          this.colored ? SPECTRAL_PLAYED : PROGRESS_COLOR,
+          this.colored ? SPECTRAL_UNPLAYED : this.waveColor,
         );
       }
     } else {
@@ -260,17 +295,20 @@ export class WaveformComponent {
 
   private drawOverview(peaks: WaveformPeaks, duration: number): void {
     this.overviewDirty = false;
-    const wave = this.waveColor;
-    this.drawColumns(this.baseRef().nativeElement, peaks, 0, duration, Infinity, wave, wave);
-    this.drawColumns(
-      this.progressRef().nativeElement, peaks, 0, duration, Infinity, PROGRESS_COLOR, PROGRESS_COLOR,
-    );
+    // Base = unplayed look, progress = played look; the reveal transforms
+    // switch between them without repainting.
+    const base: Paint = this.colored ? SPECTRAL_UNPLAYED : this.waveColor;
+    const played: Paint = this.colored ? SPECTRAL_PLAYED : PROGRESS_COLOR;
+    this.drawColumns(this.baseRef().nativeElement, peaks, 0, duration, Infinity, base, base);
+    this.drawColumns(this.progressRef().nativeElement, peaks, 0, duration, Infinity, played, played);
   }
 
   /**
    * One 1-device-pixel column per x: max peak of the covered bins, left
    * channel above the centre line and right below (as wavesurfer draws).
    * Columns before `splitTime` use `before`, the rest use `after`.
+   * Spectral columns are batched per palette colour into Path2D objects, so a
+   * frame costs at most 64 fills regardless of width.
    */
   private drawColumns(
     canvas: HTMLCanvasElement,
@@ -278,38 +316,68 @@ export class WaveformComponent {
     start: number,
     span: number,
     splitTime: number,
-    before: string,
-    after: string,
+    before: Paint,
+    after: Paint,
   ): void {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const { width, height } = canvas;
     const mid = height / 2;
     ctx.clearRect(0, 0, width, height);
-    const { left, right, binsPerSecond } = peaks;
+    const { left, right, bands, binsPerSecond } = peaks;
     const bins = left.length;
     const startBin = start * binsPerSecond;
     const binsPerColumn = (span * binsPerSecond) / width;
     const splitColumn = ((splitTime - start) / span) * width;
-    let color = before;
-    ctx.fillStyle = color;
+    const paths = this.paths;
+
+    const flush = (paint: Paint): void => {
+      if (typeof paint === 'string') return;
+      ctx.globalAlpha = paint.alpha;
+      for (let i = 0; i < paths.length; i++) {
+        const path = paths[i];
+        if (!path) continue;
+        ctx.fillStyle = this.palette[i];
+        ctx.fill(path);
+        paths[i] = null;
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    let paint = before;
+    if (typeof paint === 'string') ctx.fillStyle = paint;
     for (let x = 0; x < width; x++) {
-      if (x >= splitColumn && color !== after) {
-        color = after;
-        ctx.fillStyle = color;
+      if (x >= splitColumn && paint !== after) {
+        flush(paint);
+        paint = after;
+        if (typeof paint === 'string') ctx.fillStyle = paint;
       }
       const b0 = Math.max(0, Math.floor(startBin + x * binsPerColumn));
       if (b0 >= bins) break;
       const b1 = Math.min(bins, Math.max(b0 + 1, Math.floor(startBin + (x + 1) * binsPerColumn)));
       let top = 0;
       let bottom = 0;
+      let low = 0;
+      let mi = 0;
+      let high = 0;
       for (let b = b0; b < b1; b++) {
         if (left[b] > top) top = left[b];
         if (right[b] > bottom) bottom = right[b];
+        const o = b * 3;
+        if (bands[o] > low) low = bands[o];
+        if (bands[o + 1] > mi) mi = bands[o + 1];
+        if (bands[o + 2] > high) high = bands[o + 2];
       }
       const up = top * mid;
-      ctx.fillRect(x, mid - up, 1, Math.max(1, up + bottom * mid));
+      const h = Math.max(1, up + bottom * mid);
+      if (typeof paint === 'string') {
+        ctx.fillRect(x, mid - up, 1, h);
+      } else {
+        const index = paletteIndex(low, mi, high);
+        (paths[index] ??= new Path2D()).rect(x, mid - up, 1, h);
+      }
     }
+    flush(paint);
   }
 
   private setZoomMode(zoom: boolean): void {

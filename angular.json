@@ -19,6 +19,7 @@
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "webWorkerTsConfig": "tsconfig.worker.json",
+            "externalDependencies": ["fs", "path", "crypto"],
             "assets": [
               {
                 "glob": "**/*",
@@ -54,6 +55,11 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "prebundle": {
+              "exclude": ["essentia.js"]
+            }
+          },
           "configurations": {
             "production": {
               "buildTarget": "vinyl-player:build:production"

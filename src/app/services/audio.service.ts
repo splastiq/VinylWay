@@ -612,13 +612,15 @@ export class AudioService implements OnDestroy {
       const response = await fetch('scratch_tool.mp3');
       if (!response.ok) throw new Error('Could not load the default track');
       const bytes = await response.arrayBuffer();
+      // decodeAudioData() detaches `bytes`, so copy them for the tag reader first.
+      const file = new Blob([bytes], { type: 'audio/mpeg' });
       const decoded = await this.decodeTrack(bytes);
       if (version !== this.loadVersion) return;
 
       this._s.demoBuffer = decoded;
       this._applyBuffer(decoded, 'scratch_tool.mp3', 'Demo track ready', 'demo:scratch_tool.mp3');
       this.trackStorage.save(null);
-      void this.loadMetadata(new Blob([bytes], { type: 'audio/mpeg' }), version, true);
+      void this.loadMetadata(file, version, true);
     } catch (err) {
       if (version !== this.loadVersion) return;
       console.error(err);

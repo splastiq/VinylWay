@@ -54,8 +54,10 @@
           type="button"
           aria-label="Vinyl record for scratching"
         ></button>
-        <app-pitch-bend class="absolute bottom-0 left-0" [direction]="-1" />
-        <app-pitch-bend class="absolute bottom-0 right-0" [direction]="1" />
+        @if (preferences.showPitchBend()) {
+          <app-pitch-bend class="absolute bottom-0 left-0" [direction]="-1" />
+          <app-pitch-bend class="absolute bottom-0 right-0" [direction]="1" />
+        }
       </div>
       @if (preferences.showPitch()) {
         <app-pitch-panel pitch class="block min-w-0" layout="bottom" />

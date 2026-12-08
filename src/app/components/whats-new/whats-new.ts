@@ -14,7 +14,16 @@ export class WhatsNewComponent {
   private readonly preferences = inject(PreferencesService);
   protected readonly router = inject(Router);
   protected readonly version = APP_VERSION;
+  protected readonly sourceUrl = 'https://github.com/splastiq/vibeskrtch';
   protected readonly releases = [
+    { version: '1.8.0', title: 'Know what you play.', changes: [
+      'Automatic key and BPM detection for every track, shown above the waveform in Camelot and musical notation (for example, 128 BPM · 8A · Am).',
+      'BPM follows the pitch fader, like in DJ software.',
+      'Analysis runs once per track in the background and is remembered, so reloading a track is instant. Playback and scratching are not affected.',
+      'A colored three-band waveform: red for bass, green for mids, blue for highs. The played part is bright, the rest is dimmed.',
+      'New settings switches: Waveform, Colored Waveform and Pitch Bend +/-. With the waveform hidden, time, BPM and key stay visible.',
+      'VIBESKRTCH is now open source under the AGPL-3.0 license; key and BPM detection is powered by Essentia.js.',
+    ] },
     { version: '1.7.1', title: 'Cooler and smoother.', changes: [
       'Much lower CPU and GPU load during playback and scratching, so iPad stays cooler and the battery lasts longer.',
       'The record now spins on its own GPU layer; its shadow stays put like a real platter.',

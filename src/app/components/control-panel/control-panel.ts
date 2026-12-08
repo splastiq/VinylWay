@@ -1,6 +1,8 @@
 import { Component, inject, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
 import { AudioService } from '../../services/audio.service';
 import { CueService } from '../../services/cue.service';
+import { PreferencesService } from '../../services/preferences.service';
+import { TrackAnalysisService } from '../../services/track-analysis.service';
 import { formatTime } from '../../utils/format.utils';
 import { WaveformComponent } from '../waveform/waveform';
 import { PointerActionDirective } from '../../directives/pointer-action.directive';
@@ -43,6 +45,8 @@ export class ControlPanelComponent implements OnDestroy {
   }
   protected readonly audio = inject(AudioService);
   protected readonly cues = inject(CueService);
+  protected readonly preferences = inject(PreferencesService);
+  protected readonly analysis = inject(TrackAnalysisService);
   protected readonly formatTime = formatTime;
 
   togglePlay(): void {
