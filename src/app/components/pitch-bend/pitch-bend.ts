@@ -3,7 +3,7 @@ import { AudioService } from '../../services/audio.service';
 
 @Component({
   selector: 'app-pitch-bend',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:blur)': 'release()' },
   template: `
     <button type="button"

@@ -14,6 +14,24 @@ import { cubicSample } from './audio.helpers';
 import { extractTrackMetadata } from './artwork.helpers';
 import { KeyLockProcessor } from './key-lock';
 
+/**
+ * Per-frame transport snapshot delivered to frame sinks. The object is reused
+ * between frames to avoid allocations; read it synchronously, never store it.
+ */
+export interface AudioFrame {
+  /** requestAnimationFrame timestamp of this frame. */
+  time: number;
+  playhead: number;
+  duration: number;
+  /** Disc rotation in degrees, wrapped to [0, 360). */
+  rotation: number;
+  isDragging: boolean;
+}
+
+export type AudioFrameSink = (frame: AudioFrame) => void;
+
+/** The `playhead` signal only feeds text and CUE UI, so 8 Hz is plenty. */
+const PLAYHEAD_SIGNAL_INTERVAL_MS = 125;
 
 @Injectable({ providedIn: 'root' })
 export class AudioService implements OnDestroy {
@@ -110,8 +128,17 @@ export class AudioService implements OnDestroy {
   private readonly _trackArtist = signal<string | null>(null);
   private readonly _trackId = signal<string | null>(null);
   private readonly _trackStatus = signal('Waiting for a track');
+  /** Throttled (~8 Hz while animating); use `currentPlayhead()` for exact reads. */
   private readonly _playhead = signal(0);
-  private readonly _visualRotation = signal(0);
+  private readonly frameSinks = new Set<AudioFrameSink>();
+  private readonly frame: AudioFrame = {
+    time: 0,
+    playhead: 0,
+    duration: 0,
+    rotation: 0,
+    isDragging: false,
+  };
+  private lastPlayheadSignalAt = -Infinity;
 
   readonly buffer = this._buffer.asReadonly();
   readonly isPlaying = this._isPlaying.asReadonly();
@@ -123,7 +150,6 @@ export class AudioService implements OnDestroy {
   readonly trackId = this._trackId.asReadonly();
   readonly trackStatus = this._trackStatus.asReadonly();
   readonly playhead = this._playhead.asReadonly();
-  readonly visualRotation = this._visualRotation.asReadonly();
   readonly isLooping = signal(true);
   readonly isReversed = signal(false);
   readonly audioReady = signal(false);
@@ -211,35 +237,79 @@ export class AudioService implements OnDestroy {
   }
 
   // ── Animation loop ───────────────────────────────────────────────────────
-  private _startAnimationLoop(): void {
-    if (this._s.rafId) return;
-    const loop = () => {
-      const s = this._s;
-      s.rafId = 0;
 
-      if (s.isDragging) {
-        const idle = (performance.now() - s.lastDragTime) / 1000;
-        if (idle > 0.045) {
-          s.dragVelocity *= 0.72;
-          if (Math.abs(s.dragVelocity) < 0.015) s.dragVelocity = 0;
-          s.targetSpeed = s.dragVelocity;
-        }
+  /** Exact transport position, for one-off reads (CUE write, seeking). */
+  currentPlayhead(): number {
+    return this._s.playhead;
+  }
+
+  /** Last delivered frame snapshot (valid between frames; do not store). */
+  lastFrame(): Readonly<AudioFrame> {
+    return this.frame;
+  }
+
+  /**
+   * Registers a callback invoked inside the animation frame with the current
+   * transport state. Sinks write straight to the DOM, bypassing change
+   * detection, so 60 Hz visuals never mark Angular views dirty.
+   */
+  addFrameSink(sink: AudioFrameSink): () => void {
+    this.frameSinks.add(sink);
+    this.requestFrame();
+    return () => this.frameSinks.delete(sink);
+  }
+
+  /** Delivers at least one frame; keeps running while the transport moves. */
+  requestFrame(): void {
+    if (this._s.rafId || this.destroyed) return;
+    this._s.rafId = requestAnimationFrame(this.frameLoop);
+  }
+
+  private readonly frameLoop = (time: number): void => {
+    const s = this._s;
+    s.rafId = 0;
+
+    if (s.isDragging) {
+      const idle = (performance.now() - s.lastDragTime) / 1000;
+      if (idle > 0.045) {
+        s.dragVelocity *= 0.72;
+        if (Math.abs(s.dragVelocity) < 0.015) s.dragVelocity = 0;
+        s.targetSpeed = s.dragVelocity;
       }
+    }
 
-      const ph = clamp(s.playhead, 0, s.buffer?.duration ?? 0);
-      const delta = ph - s.lastVisualPlayhead;
-      s.visualRotation += (delta / REVOLUTION_SECONDS) * 360;
-      s.lastVisualPlayhead = ph;
+    const duration = s.buffer?.duration ?? 0;
+    const ph = clamp(s.playhead, 0, duration);
+    const delta = ph - s.lastVisualPlayhead;
+    // Wrapping keeps float precision stable during long sessions.
+    s.visualRotation = (s.visualRotation + (delta / REVOLUTION_SECONDS) * 360) % 360;
+    if (s.visualRotation < 0) s.visualRotation += 360;
+    s.lastVisualPlayhead = ph;
 
+    const keepRunning =
+      s.isPlaying || s.isDragging || this.motorRamp !== null || Math.abs(s.renderSpeed) > 0.0001;
+
+    const frame = this.frame;
+    frame.time = time;
+    frame.playhead = ph;
+    frame.duration = duration;
+    frame.rotation = s.visualRotation;
+    frame.isDragging = s.isDragging;
+    for (const sink of this.frameSinks) sink(frame);
+
+    // Signals drive Angular templates; keep their rate low and always publish
+    // the final resting value when the loop stops.
+    if (!keepRunning || time - this.lastPlayheadSignalAt >= PLAYHEAD_SIGNAL_INTERVAL_MS) {
+      this.lastPlayheadSignalAt = time;
       this._playhead.set(ph);
-      this._visualRotation.set(s.visualRotation);
-      this._isDragging.set(s.isDragging);
+    }
+    this._isDragging.set(s.isDragging);
 
-      if (s.isPlaying || s.isDragging || this.motorRamp || Math.abs(s.renderSpeed) > 0.0001) {
-        s.rafId = requestAnimationFrame(loop);
-      }
-    };
-    this._s.rafId = requestAnimationFrame(loop);
+    if (keepRunning) s.rafId = requestAnimationFrame(this.frameLoop);
+  };
+
+  private _startAnimationLoop(): void {
+    this.requestFrame();
   }
 
   private scheduleIdleSuspend(): void {
@@ -268,6 +338,7 @@ export class AudioService implements OnDestroy {
     this.setArtwork(null);
     if (this.idleTimer !== null) clearTimeout(this.idleTimer);
     cancelAnimationFrame(this._s.rafId);
+    this.frameSinks.clear();
     document.removeEventListener('touchstart', this.firstTouch);
     document.removeEventListener('pointerup', this.finishAudioGesture, true);
     document.removeEventListener('touchend', this.finishAudioGesture, true);
@@ -340,11 +411,19 @@ export class AudioService implements OnDestroy {
       let ph = s.playhead;
       let speed = s.renderSpeed;
       const step = this.motorRamp ? 0 : (s.targetSpeed - speed) / outL.length;
+      // Signal reads and loop-invariant values are hoisted out of the
+      // per-sample loop (≈48k iterations per second).
+      const looping = this.isLooping();
+      const keyLockEnabled = this.keyLock();
+      const outputRate = ctx.sampleRate;
+      const keyLockStep = srcRate / outputRate;
+      let ampSpeed = NaN;
+      let amp = 0;
 
       for (let i = 0; i < outL.length; i++) {
         speed = this.motorRamp ? this.advanceMotorRamp() : speed + step;
         if ((ph <= 0 && speed < 0) || (ph >= duration && speed > 0)) {
-          if (this.isLooping() && (s.isPlaying || this.motorRamp) && !s.isDragging) {
+          if (looping && (s.isPlaying || this.motorRamp) && !s.isDragging) {
             const offset = speed < 0 ? duration : -duration;
             ph += offset;
             s.lastVisualPlayhead += offset;
@@ -360,11 +439,15 @@ export class AudioService implements OnDestroy {
         }
 
         const pos = ph * srcRate;
-        const amp = Math.min(1, Math.pow(Math.abs(speed), 0.35));
+        // Speed is constant during steady playback, so pow() runs once per block.
+        if (speed !== ampSpeed) {
+          ampSpeed = speed;
+          amp = Math.min(1, Math.pow(Math.abs(speed), 0.35));
+        }
         let fl: number;
         let fr: number;
-        if (this.keyLock() && s.isPlaying && !s.isDragging && !this.motorRamp) {
-          this.keyLockProcessor.render(chL, chR, pos, srcRate / ctx.sampleRate, Math.sign(speed), this.isLooping());
+        if (keyLockEnabled && s.isPlaying && !s.isDragging && !this.motorRamp) {
+          this.keyLockProcessor.render(chL, chR, pos, keyLockStep, Math.sign(speed), looping);
           fl = this.keyLockProcessor.left * amp;
           fr = this.keyLockProcessor.right * amp;
         } else {
@@ -385,12 +468,12 @@ export class AudioService implements OnDestroy {
         s.lastOutputLeft = fl;
         s.lastOutputRight = fr;
 
-        ph = clamp(ph + speed / ctx.sampleRate, 0, duration);
+        ph = clamp(ph + speed / outputRate, 0, duration);
       }
 
       const reachedBoundary =
         (ph >= duration && s.targetSpeed > 0.001) || (ph <= 0 && s.targetSpeed < -0.001);
-      if (reachedBoundary && !this.isLooping() && !s.isDragging) {
+      if (reachedBoundary && !looping && !s.isDragging) {
         s.isPlaying = false;
         s.targetSpeed = 0;
         speed = 0;
@@ -460,13 +543,13 @@ export class AudioService implements OnDestroy {
     this._isPlaying.set(false);
     this._isDragging.set(false);
     this._playhead.set(0);
-    this._visualRotation.set(0);
     this._trackName.set(name);
     this._trackTitle.set(null);
     this._trackArtist.set(null);
     this._trackId.set(trackId);
     this._trackStatus.set(status);
     this.scheduleIdleSuspend();
+    this.requestFrame();
   }
 
   async loadTrack(file: File): Promise<void> {
@@ -584,6 +667,7 @@ export class AudioService implements OnDestroy {
       s.lastVisualPlayhead = s.playhead;
       this._playhead.set(s.playhead);
       this._scheduleSmoothing();
+      this.requestFrame();
     }
   }
 
@@ -624,6 +708,7 @@ export class AudioService implements OnDestroy {
     s.lastVisualPlayhead = s.playhead;
     this._scheduleSmoothing();
     this._playhead.set(s.playhead);
+    this.requestFrame();
   }
 
   rewindToStart(): void {
@@ -637,8 +722,8 @@ export class AudioService implements OnDestroy {
     s.targetSpeed = s.isPlaying && !s.isDragging ? this._baseSpeed() : 0;
     this._scheduleSmoothing();
     this._playhead.set(0);
-    this._visualRotation.set(0);
     this._trackStatus.set(s.isPlaying ? 'Playing from the beginning' : 'At the beginning');
+    this.requestFrame();
   }
 
   // ── Pitch ────────────────────────────────────────────────────────────────

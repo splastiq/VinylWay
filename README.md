@@ -1,4 +1,4 @@
-# VIBESKRATCHER
+# VIBESKRTCH
 
 Run all commands from the repository root. Install dependencies with `npm install` when setting up a new checkout.
 

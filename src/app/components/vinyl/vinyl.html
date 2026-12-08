@@ -1,30 +1,35 @@
+<!-- Static, rotation-invariant groove rings: painted once together with the host. -->
 <span
   class="absolute inset-[11%] rounded-full [box-shadow:_inset_0_0_0_1px_rgba(255,_255,_255,_0.03),_inset_0_0_0_24px_transparent,_inset_0_0_18px_rgba(0,_0,_0,_0.48)] before:[content:_''] after:[content:_''] before:absolute after:absolute before:inset-[7%] before:rounded-full after:rounded-full before:[border:_1px_solid_rgba(255,_255,_255,_0.06)] after:[border:_1px_solid_rgba(255,_255,_255,_0.06)] after:inset-[18%]"
   aria-hidden="true"
 ></span>
+<!-- Rotor: the only rotating part, isolated on its own compositor layer. -->
 <span
-  class="absolute inset-[34%] grid place-items-center rounded-full bg-[#7f9ba9]"
+  #rotor
+  class="pointer-events-none absolute inset-0 rounded-full will-change-transform"
   aria-hidden="true"
 >
-  @if (audio.artworkUrl(); as artwork) {
-    <img
-      class="pointer-events-none absolute inset-0 h-full w-full rounded-full object-cover"
-      [src]="artwork"
-      alt=""
-      draggable="false"
-      (error)="audio.discardArtwork(artwork)"
-    />
+  <span class="absolute inset-[34%] grid place-items-center rounded-full bg-[#7f9ba9]">
+    @if (audio.artworkUrl(); as artwork) {
+      <img
+        class="pointer-events-none absolute inset-0 h-full w-full rounded-full object-cover"
+        [src]="artwork"
+        alt=""
+        decoding="async"
+        draggable="false"
+        (error)="audio.discardArtwork(artwork)"
+      />
+    }
+    <span
+      class="absolute inset-[14%] rounded-full [border:_1px_solid_rgba(255,_248,_235,_0.28)]"
+    ></span>
+    <span
+      class="relative w-4 h-4 rounded-full [background:_linear-gradient(180deg,_#f7f3eb,_#bcb2a2)] [box-shadow:_0_0_0_0.34rem_rgba(19,_19,_19,_0.7),_0_0_0_0.5rem_rgba(255,_255,_255,_0.06)]"
+    ></span>
+  </span>
+  @if (preferences.showSticker()) {
+    <span
+      class="absolute left-1/2 top-[5%] h-[15%] w-[3%] -translate-x-1/2 rounded-sm bg-[#e9e2d4]"
+    ></span>
   }
-  <span
-    class="absolute inset-[14%] rounded-full [border:_1px_solid_rgba(255,_248,_235,_0.28)]"
-  ></span>
-  <span
-    class="relative w-4 h-4 rounded-full [background:_linear-gradient(180deg,_#f7f3eb,_#bcb2a2)] [box-shadow:_0_0_0_0.34rem_rgba(19,_19,_19,_0.7),_0_0_0_0.5rem_rgba(255,_255,_255,_0.06)]"
-  ></span>
 </span>
-@if (preferences.showSticker()) {
-  <span
-    class="pointer-events-none absolute left-1/2 top-[5%] h-[15%] w-[3%] -translate-x-1/2 rounded-sm bg-[#e9e2d4]"
-    aria-hidden="true"
-  ></span>
-}

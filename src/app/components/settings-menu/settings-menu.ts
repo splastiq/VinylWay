@@ -8,7 +8,7 @@ import { APP_VERSION } from '../../app.version';
 @Component({
   selector: 'app-settings-menu',
   templateUrl: './settings-menu.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [PointerActionDirective],
   host: { class: 'contents', '(document:keydown.escape)': 'closed.emit()' },
 })

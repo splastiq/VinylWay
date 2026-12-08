@@ -55,7 +55,8 @@ export class CueService {
 
     const existing = this._times()[index];
     if (existing == null) {
-      this._writeSlot(index, this.audio.playhead());
+      // The playhead signal is throttled; CUEs need the exact position.
+      this._writeSlot(index, this.audio.currentPlayhead());
       return;
     }
     this.audio.seekTo(existing);

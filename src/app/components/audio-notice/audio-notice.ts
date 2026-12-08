@@ -4,7 +4,7 @@ import { PointerActionDirective } from '../../directives/pointer-action.directiv
 @Component({
   selector: 'app-audio-notice',
   imports: [PointerActionDirective],
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <dialog #dialog aria-labelledby="audio-notice-title" aria-describedby="audio-notice-description"
       class="m-auto max-h-[calc(100dvh_-_env(safe-area-inset-top,0px)_-_env(safe-area-inset-bottom,0px)_-_2rem)] w-[calc(100%_-_2rem)] max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-black/10 bg-[#f5f1e9] p-6 font-display text-neutral-900 shadow-2xl backdrop:bg-black/60 dark:border-white/10 dark:bg-[#282828] dark:text-neutral-100"

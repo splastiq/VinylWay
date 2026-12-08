@@ -11,7 +11,7 @@ import { AudioService } from '../../services/audio.service';
 
 @Component({
   selector: 'app-pitch-panel',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pitch-panel.html',
 })
 export class PitchPanelComponent {

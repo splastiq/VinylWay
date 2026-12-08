@@ -10,10 +10,13 @@ import { TrackMenuComponent } from '../track-menu/track-menu';
 import { AudioNoticeComponent } from '../audio-notice/audio-notice';
 import { PitchBendComponent } from '../pitch-bend/pitch-bend';
 
+const AUDIO_NOTICE_KEY = 'vibeskrtch-audio-notice';
+const LEGACY_AUDIO_NOTICE_KEY = 'vibeskratcher-audio-notice';
+
 @Component({
   selector: 'app-player',
   templateUrl: './player.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [VinylComponent, PitchPanelComponent, ControlPanelComponent, SettingsMenuComponent, TrackMenuComponent, AudioNoticeComponent, PitchBendComponent, PointerActionDirective],
 })
 export class PlayerComponent implements OnDestroy {
@@ -27,7 +30,12 @@ export class PlayerComponent implements OnDestroy {
 
   constructor() {
     try {
-      this.showAudioNotice.set(localStorage.getItem('vibeskratcher-audio-notice') !== 'seen');
+      // Migrate the pre-1.7.1 key so returning users don't see the notice again.
+      if (localStorage.getItem(LEGACY_AUDIO_NOTICE_KEY) === 'seen') {
+        localStorage.setItem(AUDIO_NOTICE_KEY, 'seen');
+        localStorage.removeItem(LEGACY_AUDIO_NOTICE_KEY);
+      }
+      this.showAudioNotice.set(localStorage.getItem(AUDIO_NOTICE_KEY) !== 'seen');
     } catch {
       this.showAudioNotice.set(true);
     }
@@ -53,7 +61,7 @@ export class PlayerComponent implements OnDestroy {
 
   protected dismissAudioNotice(): void {
     this.showAudioNotice.set(false);
-    try { localStorage.setItem('vibeskratcher-audio-notice', 'seen'); } catch {}
+    try { localStorage.setItem(AUDIO_NOTICE_KEY, 'seen'); } catch {}
   }
   protected readonly preferences = inject(PreferencesService);
   protected readonly menuOpen = signal(false);

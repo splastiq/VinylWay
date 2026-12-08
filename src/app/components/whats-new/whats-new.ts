@@ -7,7 +7,7 @@ import { APP_VERSION } from '../../app.version';
 @Component({
   selector: 'app-whats-new',
   templateUrl: './whats-new.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [PointerActionDirective],
 })
 export class WhatsNewComponent {
@@ -15,6 +15,12 @@ export class WhatsNewComponent {
   protected readonly router = inject(Router);
   protected readonly version = APP_VERSION;
   protected readonly releases = [
+    { version: '1.7.1', title: 'Cooler and smoother.', changes: [
+      'Much lower CPU and GPU load during playback and scratching, so iPad stays cooler and the battery lasts longer.',
+      'The record now spins on its own GPU layer; its shadow stays put like a real platter.',
+      'A new lightweight waveform: drawn once per track, with a sharp 5-second view while scratching.',
+      'Track tags and artwork are read in the background, and large covers are downsized for faster loading.',
+    ] },
     { version: '1.7.0', title: 'A better pocket deck.', changes: [
       'One vertical player layout on every screen, framed in a compact centered panel on desktop.',
       'Improved edge-to-edge iPhone PWA layout, theme-matched safe areas, and extra space below the status bar.',

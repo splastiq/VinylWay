@@ -5,7 +5,7 @@ import { PointerActionDirective } from '../../directives/pointer-action.directiv
 @Component({
   selector: 'app-track-menu',
   templateUrl: './track-menu.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [PointerActionDirective],
   host: { class: 'contents', '(document:keydown.escape)': 'closed.emit()' },
 })

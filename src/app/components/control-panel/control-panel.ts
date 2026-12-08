@@ -8,7 +8,7 @@ import { PointerActionDirective } from '../../directives/pointer-action.directiv
 @Component({
   selector: 'app-control-panel',
   templateUrl: './control-panel.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [WaveformComponent, PointerActionDirective],
   host: { '(window:blur)': 'releaseMute(); cues.onPointerUp()' },
 })

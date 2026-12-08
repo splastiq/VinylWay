@@ -6,38 +6,47 @@
     <span>{{ audio.durationText() }}</span>
   </div>
   <div
-    class="relative overflow-hidden rounded-[0.6rem] border border-black/10 bg-black/5 dark:border-white/[0.06] dark:bg-black/[0.22]"
+    #container
+    class="relative h-16 overflow-hidden rounded-[0.6rem] border border-black/10 bg-black/5 dark:border-white/[0.06] dark:bg-black/[0.22]"
     [class.cursor-pointer]="audio.buffer()"
     [style.touch-action]="'none'"
+    (pointerdown)="onPointerDown($event)"
+    (pointerup)="onPointerUp($event)"
+    (pointercancel)="onPointerUp($event)"
+    (lostpointercapture)="onPointerUp($event)"
   >
-    <div
-      class="relative origin-left"
-      [style.transform]="zoomTransform()"
-    >
-      <div #wave class="relative min-h-[64px]"></div>
+    <!-- Overview: drawn once per track; progress is revealed via transforms only. -->
+    <canvas #base class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
+    <div #reveal class="pointer-events-none absolute inset-0 overflow-hidden will-change-transform">
+      <canvas #progress class="absolute inset-0 h-full w-full will-change-transform"></canvas>
     </div>
+    <!-- Scratch zoom: the visible window is redrawn only while the record is held. -->
+    <canvas
+      #zoom
+      class="pointer-events-none absolute inset-0 h-full w-full"
+      style="visibility: hidden"
+    ></canvas>
     @if (audio.buffer() && audio.duration() > 0) {
       <div class="pointer-events-none absolute inset-0" aria-hidden="true">
         @for (index of cues.indices(); track index) {
-          @let cueTime = cues.times()[index];
-          @if (cueTime != null) {
+          @if (cues.times()[index] != null) {
             <div
-              class="absolute inset-y-0 w-[2px] bg-current -translate-x-1/2 shadow-[0_0_6px_currentColor]"
-              [style.left.%]="positionPercent(cueTime)"
+              #cueMarker
+              class="group absolute inset-y-0 left-0 -ml-px w-[2px] bg-current shadow-[0_0_6px_currentColor] will-change-transform"
+              [attr.data-index]="index"
               [style.color]="cues.colors[index]"
             >
               <span
-                class="absolute top-[2px] left-0 min-w-4 px-1 py-px text-[10px] font-bold text-[#08111f]"
+                class="absolute top-[2px] left-0 min-w-4 px-1 py-px text-[10px] font-bold text-[#08111f] group-[.is-flipped]:-translate-x-full"
                 [style.background-color]="cues.colors[index]"
-                [class.-translate-x-full]="positionPercent(cueTime) > 90"
                 >{{ index + 1 }}</span
               >
             </div>
           }
         }
         <div
-          class="absolute inset-y-0 w-[2px] -translate-x-1/2 bg-[rgba(255,153,88,0.85)]"
-          [style.left.%]="positionPercent(audio.playhead())"
+          #cursor
+          class="absolute inset-y-0 left-0 -ml-px w-[2px] bg-[rgba(255,153,88,0.85)] will-change-transform"
         ></div>
       </div>
     }
