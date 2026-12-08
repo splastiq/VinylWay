@@ -632,6 +632,13 @@ export class AudioService implements OnDestroy {
   // ── Playback controls ────────────────────────────────────────────────────
   private bendSlower = false;
   private bendFaster = false;
+  private labelBend: -1 | 0 | 1 = 0;
+
+  setLabelBend(direction: -1 | 0 | 1): void {
+    if (this.labelBend === direction) return;
+    this.labelBend = direction;
+    this.setPitchPercent(this._s.pitchPercent);
+  }
 
   setPitchBend(direction: -1 | 1, held: boolean): void {
     if (direction === -1) this.bendSlower = held;
@@ -640,7 +647,9 @@ export class AudioService implements OnDestroy {
   }
 
   private _baseSpeed(): number {
-    const bend = Number(this.bendFaster) - Number(this.bendSlower);
+    const faster = this.bendFaster || this.labelBend === 1;
+    const slower = this.bendSlower || this.labelBend === -1;
+    const bend = Number(faster) - Number(slower);
     return (1 + this._s.pitchPercent / 100) * (1 + bend * 0.08) * (this.isReversed() ? -1 : 1);
   }
 

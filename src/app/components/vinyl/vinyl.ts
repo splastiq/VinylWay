@@ -9,6 +9,11 @@ import {
 } from '@angular/core';
 import { AudioService } from '../../services/audio.service';
 import { PreferencesService } from '../../services/preferences.service';
+import { normalizeAngleDelta } from '../../utils/math.utils';
+
+const LABEL_CENTER_RADIUS = 8;
+const LABEL_ANGLE_STEP = Math.PI / 60;
+const LABEL_BEND_IDLE_MS = 140;
 
 /**
  * The host button is static: its grooves gradient is radially symmetric and its
@@ -33,6 +38,7 @@ import { PreferencesService } from '../../services/preferences.service';
     '(pointerup)': 'onPointerUp($event)',
     '(pointercancel)': 'onPointerUp($event)',
     '(lostpointercapture)': 'onLostCapture($event)',
+    '(window:blur)': 'endLabelGesture()',
   },
 })
 export class VinylComponent {
@@ -40,9 +46,12 @@ export class VinylComponent {
   protected readonly preferences = inject(PreferencesService);
   private readonly elRef = inject(ElementRef<HTMLButtonElement>);
   private readonly rotor = viewChild.required<ElementRef<HTMLElement>>('rotor');
+  private readonly label = viewChild.required<ElementRef<HTMLElement>>('label');
   /** Cached on pointerdown: the host never moves during a drag. */
   private rect: DOMRect | null = null;
   private lastRotation = NaN;
+  private labelGesture: { pointerId: number; radius: number; angle: number | null } | null = null;
+  private labelIdleTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -58,6 +67,7 @@ export class VinylComponent {
       // change detection on every pointermove (≈60 Hz while scratching).
       host.addEventListener('pointermove', this.onPointerMove, { passive: true });
       destroyRef.onDestroy(() => {
+        this.endLabelGesture();
         remove();
         host.removeEventListener('pointermove', this.onPointerMove);
       });
@@ -72,16 +82,48 @@ export class VinylComponent {
   }
 
   onPointerDown(event: PointerEvent): void {
+    if (event.button !== 0 || this.labelGesture || this.audio.isDragging()) return;
     // Must be synchronous so iOS Safari allows audio in this gesture
     this.audio.unlockAudioSync();
     this.rect = this.elRef.nativeElement.getBoundingClientRect();
     const { angle, radius } = this.pointerAngle(event);
+    // Measure the label itself because the rotor's bounding box changes as it spins.
+    const labelRadius = this.label().nativeElement.offsetWidth / 2;
+    if (radius <= labelRadius) {
+      if (!this.audio.buffer()) return;
+      this.labelGesture = {
+        pointerId: event.pointerId,
+        radius: labelRadius,
+        angle: radius >= LABEL_CENTER_RADIUS ? angle : null,
+      };
+      this.elRef.nativeElement.setPointerCapture(event.pointerId);
+      return;
+    }
     if (this.audio.beginDrag(event.pointerId, angle, radius)) {
       this.elRef.nativeElement.setPointerCapture(event.pointerId);
     }
   }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
+    const gesture = this.labelGesture;
+    if (gesture) {
+      if (event.pointerId !== gesture.pointerId) return;
+      const { angle, radius } = this.pointerAngle(event);
+      if (radius > gesture.radius || radius < LABEL_CENTER_RADIUS) {
+        gesture.angle = null;
+        this.clearLabelBend();
+        return;
+      }
+      const delta = normalizeAngleDelta(angle - (gesture.angle ?? angle));
+      gesture.angle ??= angle;
+      if (Math.abs(delta) < LABEL_ANGLE_STEP) return;
+      gesture.angle = angle;
+      this.audio.setLabelBend(delta > 0 ? 1 : -1);
+      clearTimeout(this.labelIdleTimer);
+      this.labelIdleTimer = setTimeout(() => this.clearLabelBend(), LABEL_BEND_IDLE_MS);
+      return;
+    }
+
     if (!this.audio.isDragging()) return;
     this.audio.unlockAudioSync();
     const { angle, radius } = this.pointerAngle(event);
@@ -92,12 +134,29 @@ export class VinylComponent {
     this.audio.unlockAudioSync();
     const el = this.elRef.nativeElement;
     if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
-    this.audio.endDrag(event.pointerId);
-    this.rect = null;
+    this.onLostCapture(event);
   }
 
   onLostCapture(event: PointerEvent): void {
+    if (this.labelGesture?.pointerId === event.pointerId) {
+      this.endLabelGesture();
+      return;
+    }
     this.audio.endDrag(event.pointerId);
-    this.rect = null;
+  }
+
+  protected endLabelGesture(): void {
+    if (!this.labelGesture) return;
+    const { pointerId } = this.labelGesture;
+    this.labelGesture = null;
+    this.clearLabelBend();
+    const el = this.elRef.nativeElement;
+    if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId);
+  }
+
+  private clearLabelBend(): void {
+    clearTimeout(this.labelIdleTimer);
+    this.labelIdleTimer = undefined;
+    this.audio.setLabelBend(0);
   }
 }
