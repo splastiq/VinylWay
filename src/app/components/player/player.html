@@ -1,4 +1,6 @@
 <main
+  [attr.data-audio-engine]="audio.audioEngine()"
+  [attr.data-audio-underruns]="audio.audioUnderruns()"
   class="min-h-[100svh] overscroll-none touch-pan-y bg-[var(--app-background)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pwa:fixed pwa:inset-0 pwa:min-h-0 pwa:overflow-x-hidden pwa:overflow-y-auto deck:px-5 deck:py-6 text-slate-900 dark:text-[#f4efe5] select-none [--disc-size:min(calc(100vw_-_2rem),420px)] [--pitch-track-h:var(--disc-size)]"
 >
   <section

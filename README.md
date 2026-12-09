@@ -20,6 +20,40 @@ npm start -- --host 0.0.0.0 --port 4200
 
 Open `http://<your-computer-local-ip>:4200` on the device.
 
+### AudioWorklet and Key Lock
+
+On HTTPS and localhost the transport (including scratching, loops and motor ramps)
+runs in a standalone AudioWorklet. Key Lock uses SoundTouchJS WSOLA rather than the
+old grain-overlap implementation. Source PCM is transferred once per loaded track;
+transport commands and small position snapshots are sent through MessagePort.
+
+`npm start` and `npm run build` automatically bundle the processor into
+`public/audio/vinyl-processor.js`. After editing `src/audio`, run `npm run audio:build`
+and reload the page to register the updated processor. Production service-worker
+caching includes the worklet. No CDN is used for audio code.
+
+An iPhone/iPad visiting a plain `http://192.168...` address is **not** a secure context.
+It uses the vinyl-only fallback and displays a Key Lock warning. To test Key Lock
+on a physical device, use the HTTPS deployment, or a development HTTPS certificate
+trusted by that device and covering the computer's hostname/IP:
+
+```bash
+npm start -- --host 0.0.0.0 --port 4200 --ssl --ssl-cert /path/to/trusted-cert.pem --ssl-key /path/to/trusted-key.pem
+```
+
+Do not treat bypassing a certificate warning as a trusted HTTPS setup.
+
+Key Lock is applied to regular playback at 25%-250% speed, including reverse and
+pitch bend. Scratching and motor ramps deliberately bypass it. Speeds outside
+that range use vinyl pitch and display a warning. A time-stretch window/lookahead
+is necessary; onset/transient quality and device CPU/thermal behavior still need
+real-device listening tests. Unit tests check pitch, stereo, underruns, loops,
+seek, pause, motor ramps and sample-rate conversion, not subjective audio quality.
+
+```bash
+npm run test:audio
+```
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
@@ -65,6 +99,9 @@ Angular CLI does not come with an end-to-end testing framework by default. You c
 ## License
 
 VIBESKRTCH is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
+
+Audio time stretching uses unmodified `@soundtouchjs/core` 2.1.1 under MPL-2.0.
+See `public/audio/NOTICE.txt` and the package's LICENSE for attribution and upstream source.
 
 Key and BPM detection uses [Essentia.js](https://github.com/MTG/essentia.js) by the Music Technology Group, Universitat Pompeu Fabra, which is also distributed under the AGPL-3.0. Because the app is served over a network, anyone who uses a deployed instance is entitled to its complete source code, including any modifications.
 

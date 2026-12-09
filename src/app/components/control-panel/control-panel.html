@@ -133,4 +133,7 @@
   @if (audio.loopMessage()) {
     <p role="status" class="text-center text-xs text-neutral-500 dark:text-neutral-400">{{ audio.loopMessage() }}</p>
   }
+  @if (audio.keyLockNotice()) {
+    <p role="status" class="text-center text-xs text-neutral-500 dark:text-neutral-400">{{ audio.keyLockNotice() }}</p>
+  }
 </div>

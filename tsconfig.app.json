@@ -8,7 +8,7 @@
     "types": []
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.spec.ts", "src/**/*.worker.ts"],
+  "exclude": ["src/**/*.spec.ts", "src/**/*.worker.ts", "src/audio/vinyl-processor.ts"],
   "angularCompilerOptions": {
     "extendedDiagnostics": {
       "checks": {

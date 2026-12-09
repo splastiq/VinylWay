@@ -13,7 +13,7 @@ import {
 } from './audio.constants';
 import { cubicSample } from './audio.helpers';
 import { extractTrackMetadata } from './artwork.helpers';
-import { KeyLockProcessor } from './key-lock';
+import type { TransportControl } from '../../audio/vinyl-renderer';
 
 /**
  * Per-frame transport snapshot delivered to frame sinks. The object is reused
@@ -36,7 +36,15 @@ const PLAYHEAD_SIGNAL_INTERVAL_MS = 125;
 
 @Injectable({ providedIn: 'root' })
 export class AudioService implements OnDestroy {
-  private readonly keyLockProcessor = new KeyLockProcessor();
+  private worklet: AudioWorkletNode | null = null;
+  private workletBuffer: AudioBuffer | null = null;
+  private workletGeneration = 0;
+  private workletRevision = 0;
+  private workletControl = '';
+  private workletSeek = true;
+  readonly audioEngine = signal<'loading' | 'worklet' | 'legacy'>('loading');
+  readonly keyLockNotice = signal('');
+  readonly audioUnderruns = signal(0);
   private readonly trackStorage = inject(TrackStorageService);
   private readonly preferences = inject(PreferencesService);
   readonly pitchRange = this.preferences.pitchRange.asReadonly();
@@ -154,13 +162,12 @@ export class AudioService implements OnDestroy {
   readonly isLooping = signal(true);
   readonly activeLoop = signal<LoopRegion | null>(null);
   readonly loopMessage = signal('');
-  private loopChannels: [Float32Array, Float32Array] | null = null;
 
   clearRegionLoop(): void {
     this.activeLoop.set(null);
-    this.loopChannels = null;
     this.loopMessage.set('');
-    this.keyLockProcessor.reset();
+    this.workletSeek = true;
+    this.requestFrame();
   }
 
   toggleRegionLoop(bpm: number | null | undefined, bars: number): void {
@@ -176,11 +183,6 @@ export class AudioService implements OnDestroy {
       this.loopMessage.set('Not enough track remaining for ' + bars + ' bars.');
       return;
     }
-    const first = Math.floor(region.start * buffer.sampleRate);
-    const last = Math.min(buffer.length, Math.ceil(region.end * buffer.sampleRate));
-    const left = buffer.getChannelData(0).subarray(first, last);
-    const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1).subarray(first, last) : left;
-    this.loopChannels = [left, right];
     this.activeLoop.set(region);
     this.loopMessage.set('Loop active: ' + bars + ' bars.');
     this._scheduleSmoothing();
@@ -199,8 +201,11 @@ export class AudioService implements OnDestroy {
   }
 
   toggleKeyLock(): void {
+    this.unlockAudioSync();
+    if (this.audioEngine() === 'legacy') return;
     this.keyLock.update(value => !value);
     this._scheduleSmoothing();
+    this.requestFrame();
     try { localStorage.setItem('vinyl-way-key-lock', String(this.keyLock())); } catch {}
   }
 
@@ -312,6 +317,7 @@ export class AudioService implements OnDestroy {
       }
     }
 
+    this.syncWorklet();
     const duration = s.buffer?.duration ?? 0;
     const ph = clamp(s.playhead, 0, duration);
     const delta = ph - s.lastVisualPlayhead;
@@ -373,6 +379,8 @@ export class AudioService implements OnDestroy {
     if (this.idleTimer !== null) clearTimeout(this.idleTimer);
     cancelAnimationFrame(this._s.rafId);
     this.frameSinks.clear();
+    this.worklet?.port.close();
+    this.worklet?.disconnect();
     document.removeEventListener('touchstart', this.firstTouch);
     document.removeEventListener('pointerup', this.finishAudioGesture, true);
     document.removeEventListener('touchend', this.finishAudioGesture, true);
@@ -449,10 +457,7 @@ export class AudioService implements OnDestroy {
       // per-sample loop (≈48k iterations per second).
       const looping = this.isLooping();
       const region = this.activeLoop();
-      const regionChannels = this.loopChannels;
-      const keyLockEnabled = this.keyLock();
       const outputRate = ctx.sampleRate;
-      const keyLockStep = srcRate / outputRate;
       let ampSpeed = NaN;
       let amp = 0;
 
@@ -487,21 +492,8 @@ export class AudioService implements OnDestroy {
           ampSpeed = speed;
           amp = Math.min(1, Math.pow(Math.abs(speed), 0.35));
         }
-        let fl: number;
-        let fr: number;
-        if (keyLockEnabled && s.isPlaying && !s.isDragging && !this.motorRamp) {
-          if (region && regionChannels) {
-            this.keyLockProcessor.render(regionChannels[0], regionChannels[1], pos - Math.floor(region.start * srcRate), keyLockStep, Math.sign(speed), true);
-          } else {
-            this.keyLockProcessor.render(chL, chR, pos, keyLockStep, Math.sign(speed), looping);
-          }
-          fl = this.keyLockProcessor.left * amp;
-          fr = this.keyLockProcessor.right * amp;
-        } else {
-          this.keyLockProcessor.reset();
-          fl = cubicSample(chL, pos) * amp;
-          fr = cubicSample(chR, pos) * amp;
-        }
+        let fl = cubicSample(chL, pos) * amp;
+        let fr = cubicSample(chR, pos) * amp;
 
         if (s.seekSmoothingSamples > 0) {
           const blend = 1 - s.seekSmoothingSamples / SEEK_SMOOTHING_SAMPLES;
@@ -559,6 +551,98 @@ export class AudioService implements OnDestroy {
     this.audioReady.set(ctx.state === 'running');
     s.processor = processor;
     s.masterGain = masterGain;
+    void this.initializeWorklet(ctx, processor, pump, masterGain);
+  }
+
+  private async initializeWorklet(ctx: AudioContext, legacy: ScriptProcessorNode, pump: OscillatorNode, gain: GainNode): Promise<void> {
+    try {
+      if (!window.isSecureContext || !ctx.audioWorklet) throw new Error('AudioWorklet requires HTTPS or localhost.');
+      await ctx.audioWorklet.addModule(new URL('audio/vinyl-processor.js', document.baseURI).href);
+      if (this.destroyed || ctx.state === 'closed') return;
+      const node = new AudioWorkletNode(ctx, 'vinyl-renderer', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+      this.worklet = node;
+      node.port.onmessage = ({ data }) => {
+        if (data.generation !== this.workletGeneration || data.revision !== this.workletRevision || this.workletSeek) return;
+        const s = this._s;
+        s.playhead = data.position;
+        s.lastVisualPlayhead = data.position;
+        s.visualRotation = (s.visualRotation + data.advance / REVOLUTION_SECONDS * 360) % 360;
+        s.renderSpeed = data.speed;
+        this.audioUnderruns.set(data.underruns);
+        if (this.motorRamp) {
+          if (data.rampRemaining > 0) this.motorRamp.remaining = data.rampRemaining;
+          else this.motorRamp = null;
+        }
+        if (data.ended && s.isPlaying) {
+          s.isPlaying = false;
+          s.targetSpeed = 0;
+          this._isPlaying.set(false);
+          this._trackStatus.set('Track ended');
+          this.scheduleIdleSuspend();
+        }
+        this.keyLockNotice.set(data.keyLockBypassed ? 'Key Lock supports speeds from 25% to 250%. Outside this range, vinyl pitch is used.' : '');
+      };
+      node.onprocessorerror = () => {
+        this._s.isPlaying = false;
+        this._s.isDragging = false;
+        this._s.targetSpeed = this._s.renderSpeed = 0;
+        this.motorRamp = null;
+        this._isPlaying.set(false);
+        this._isDragging.set(false);
+        this.scheduleIdleSuspend();
+        this.keyLockNotice.set('Audio engine stopped. Reload the app to restart audio.');
+        this._trackStatus.set('Audio engine error');
+      };
+      legacy.disconnect();
+      legacy.onaudioprocess = null;
+      pump.stop();
+      this._s.processor = node;
+      this.audioEngine.set('worklet');
+      this.workletSeek = true;
+      this.syncWorklet();
+      node.connect(gain);
+    } catch (error) {
+      console.warn('[audio] AudioWorklet unavailable; vinyl-only fallback', error);
+      this.audioEngine.set('legacy');
+      this.keyLock.set(false);
+      this.keyLockNotice.set(!window.isSecureContext
+        ? 'Key Lock requires AudioWorklet. Open the app over HTTPS (or localhost on this device).'
+        : 'AudioWorklet could not start. Key Lock is unavailable; reload the app to retry.');
+    }
+  }
+
+  private syncWorklet(): void {
+    const node = this.worklet;
+    const s = this._s;
+    if (!node) return;
+    if (!s.buffer) {
+      if (this.workletBuffer) {
+        this.workletBuffer = null;
+        node.port.postMessage({ type: 'track', generation: ++this.workletGeneration, sampleRate: 44100, left: new Float32Array(0), right: new Float32Array(0) });
+        this.workletControl = '';
+      }
+      return;
+    }
+    if (s.buffer !== this.workletBuffer) {
+      this.workletBuffer = s.buffer;
+      const left = new Float32Array(s.buffer.getChannelData(0));
+      const right = new Float32Array(s.buffer.getChannelData(s.buffer.numberOfChannels > 1 ? 1 : 0));
+      node.port.postMessage({ type: 'track', generation: ++this.workletGeneration, sampleRate: s.buffer.sampleRate, left, right }, [left.buffer, right.buffer]);
+      this.workletSeek = true;
+      this.workletControl = '';
+    }
+    const control: TransportControl = {
+      revision: 0, playing: s.isPlaying, dragging: s.isDragging, targetSpeed: s.targetSpeed,
+      repeat: this.isLooping(), keyLock: this.keyLock(), loop: this.activeLoop(),
+      ramp: this.motorRamp ? { from: this.motorRamp.from, to: this.motorRamp.to, total: this.motorRamp.total } : null,
+      ...(this.workletSeek ? { seek: s.playhead } : {}),
+    };
+    const signature = JSON.stringify(control);
+    if (signature === this.workletControl && !this.workletSeek) return;
+    this.workletControl = signature;
+    this.workletSeek = false;
+    control.revision = ++this.workletRevision;
+    node.port.postMessage({ type: 'control', control });
   }
 
   // ── Track loading ────────────────────────────────────────────────────────
@@ -570,7 +654,7 @@ export class AudioService implements OnDestroy {
 
   private _applyBuffer(buffer: AudioBuffer, name: string, status: string, trackId: string): void {
     this.clearRegionLoop();
-    this.keyLockProcessor.reset();
+    this.workletSeek = true;
     this.motorRamp = null;
     this.setArtwork(null);
     const s = this._s;
@@ -703,6 +787,7 @@ export class AudioService implements OnDestroy {
 
   toggleLoop(): void {
     this.isLooping.update((value) => !value);
+    this.requestFrame();
     try {
       localStorage.setItem('vinyl-way-loop', this.isLooping() ? 'enabled' : 'disabled');
     } catch {}
@@ -731,14 +816,14 @@ export class AudioService implements OnDestroy {
   }
 
   private _scheduleSmoothing(): void {
-    this.keyLockProcessor.reset();
+    this.workletSeek = true;
     this._s.seekSmoothingSamples = SEEK_SMOOTHING_SAMPLES;
   }
 
   togglePlayback(): void {
     const s = this._s;
     if (!s.buffer) return;
-    this.keyLockProcessor.reset();
+    this.workletSeek = true;
 
     // Record intent immediately; a pending iOS resume must not queue toggles.
     this.unlockAudioSync();

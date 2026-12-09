@@ -16,6 +16,12 @@ export class WhatsNewComponent {
   protected readonly version = APP_VERSION;
   protected readonly sourceUrl = 'https://github.com/splastiq/vibeskrtch';
   protected readonly releases = [
+    { version: '1.11.0', title: 'A new audio engine.', changes: [
+      'AudioWorklet audio rendering and SoundTouchJS WSOLA Key Lock replace the simplified pitch-lock algorithm. Requires HTTPS or localhost; non-secure connections retain vinyl playback without Key Lock.',
+      'Playback, scratching, reverse, bar loops and motor ramps render on the audio thread, independently of interface updates.',
+      'Key Lock supports 25%-250% speed; scratching, motor ramps and speeds outside this range retain vinyl-style pitch changes.',
+      'The audio processor is bundled locally and cached for offline PWA use, with explicit warnings when Key Lock is unavailable.',
+    ] },
     { version: '1.10.0', title: 'Stay in the loop.', changes: [
       'Active bar loops are highlighted in lime green on the waveform, including while zooming and scratching.',
       'Set a 4/4 bar loop from the current playhead using the LOOP button; press again to exit. Choose 4, 8 (default), 16 or 32 bars and toggle button visibility in settings. Requires detected track BPM and enough remaining audio.',

@@ -7,7 +7,7 @@ export const SEEK_SMOOTHING_SAMPLES = 48;
 
 export interface InternalState {
   audioContext: AudioContext | null;
-  processor: ScriptProcessorNode | null;
+  processor: AudioNode | null;
   masterGain: GainNode | null;
   buffer: AudioBuffer | null;
   playhead: number;

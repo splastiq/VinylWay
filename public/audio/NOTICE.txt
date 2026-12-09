@@ -1,0 +1,9 @@
+This application's bundled AudioWorklet contains unmodified code from
+@soundtouchjs/core version 2.1.1 (SoundTouchJS).
+License: Mozilla Public License 2.0 (MPL-2.0).
+Copyright (c) Olli Parviainen, Ryan Berdeen, Jakub Fiala and Steve 'Cutter' Blades.
+The license is also distributed alongside this file as MPL-2.0.txt.
+License text: https://www.mozilla.org/en-US/MPL/2.0/
+Upstream source: https://github.com/cutterbl/SoundTouchJS
+Published source package: https://registry.npmjs.org/@soundtouchjs/core/-/core-2.1.1.tgz
+The exact package version is recorded in package-lock.json.
