@@ -45,7 +45,13 @@
         ></div>
       </div>
     }
-    @if (!audio.buffer()) {
+    @if (audio.trackLoading() || audio.waveformLoading()) {
+      <div role="status" aria-label="Preparing waveform" class="pointer-events-none absolute inset-0 flex animate-pulse items-center justify-between gap-1 bg-[var(--app-background)] px-3 motion-reduce:animate-none">
+        @for (height of [20, 40, 65, 35, 80, 55, 90, 45, 70, 30, 60, 85, 40, 75, 50, 25, 65, 45, 80, 35]; track $index) {
+          <span class="flex-1 rounded-sm bg-neutral-300 dark:bg-neutral-700" [style.height.%]="height"></span>
+        }
+      </div>
+    } @else if (!audio.buffer()) {
       <span
         class="pointer-events-none absolute inset-0 flex items-center justify-center text-[0.82rem] text-slate-600 opacity-55 dark:text-[rgba(244,239,229,0.72)]"
         >Load a track</span

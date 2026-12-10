@@ -1,19 +1,31 @@
 <main
   [attr.data-audio-engine]="audio.audioEngine()"
   [attr.data-audio-underruns]="audio.audioUnderruns()"
-  class="min-h-[100svh] overscroll-none touch-pan-y bg-[var(--app-background)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pwa:fixed pwa:inset-0 pwa:min-h-0 pwa:overflow-x-hidden pwa:overflow-y-auto deck:px-5 deck:py-6 text-slate-900 dark:text-[#f4efe5] select-none [--disc-size:min(calc(100vw_-_2rem),420px)] [--pitch-track-h:var(--disc-size)]"
+  (dragenter)="onDragEnter($event)" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)"
+  class="relative h-[100dvh] overflow-x-hidden overflow-y-auto overscroll-none touch-pan-y bg-[var(--app-background)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pwa:fixed pwa:inset-0 pwa:h-auto deck:px-5 deck:py-4 text-slate-900 dark:text-[#f4efe5] select-none [--pitch-track-h:12rem]"
 >
   <section
-    class="mx-auto min-h-[calc(100svh_-_env(safe-area-inset-top,0px)_-_env(safe-area-inset-bottom,0px))] w-full bg-[var(--app-background)] p-4 pwa:pt-8 deck:min-h-0 deck:max-w-[480px] deck:rounded-3xl deck:border deck:border-black/10 deck:p-6 deck:shadow-xl deck:dark:border-white/10"
+    [attr.aria-busy]="audio.trackLoading() || audio.metadataLoading() || audio.waveformLoading() || audio.artworkLoading()"
+    class="mx-auto flex h-full min-h-[28rem] w-full flex-col bg-[var(--app-background)] p-4 pwa:pt-8 deck:max-w-[min(56rem,80dvh)] deck:rounded-3xl deck:border deck:border-black/10 deck:p-6 deck:shadow-xl deck:dark:border-white/10"
   >
     <header
-      class="relative mb-5 flex min-w-0 items-center justify-between gap-3 border-b border-black/10 pb-4 dark:border-white/10"
+      class="relative mb-3 flex min-w-0 shrink-0 items-center justify-between gap-3 border-b border-black/10 pb-3 dark:border-white/10"
     >
       <button type="button" class="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-orange-500" aria-label="Choose track" aria-controls="track-menu" [attr.aria-expanded]="trackMenuOpen()" appPointerAction (activated)="toggleTrackMenu()">
-      @if (audio.artworkUrl(); as artwork) {
-        <img class="h-11 w-11 shrink-0 rounded-md object-cover" [src]="artwork" alt="" decoding="async" draggable="false" (error)="audio.discardArtwork(artwork)" />
+      @if (audio.metadataLoading() || audio.artworkUrl()) {
+        <span class="relative block h-11 w-11 shrink-0 overflow-hidden rounded-md motion-reduce:!animate-none" [class.animate-pulse]="audio.metadataLoading() || audio.artworkLoading()" [class.bg-neutral-300]="audio.metadataLoading() || audio.artworkLoading()" [class.dark:bg-neutral-700]="audio.metadataLoading() || audio.artworkLoading()">
+        @if (audio.artworkUrl(); as artwork) {
+          <img class="h-full w-full object-cover" [class.opacity-0]="audio.artworkLoading()" [src]="artwork" alt="" decoding="async" draggable="false" (load)="audio.finishArtwork(artwork)" (error)="audio.discardArtwork(artwork)" />
+        }
+        </span>
       }
       <div class="min-w-0 flex-1">
+        @if (audio.metadataLoading()) {
+          <span class="block animate-pulse motion-reduce:animate-none" aria-label="Loading track metadata">
+            <span class="mb-2 block h-4 w-4/5 rounded bg-neutral-300 dark:bg-neutral-700"></span>
+            <span class="block h-3 w-1/2 rounded bg-neutral-300 dark:bg-neutral-700"></span>
+          </span>
+        } @else {
         <p class="truncate text-lg leading-tight" [attr.title]="audio.trackTitle()">
           {{ audio.trackTitle() }}
         </p>
@@ -21,6 +33,7 @@
           <p class="mt-1 truncate text-lg font-bold leading-tight text-neutral-600 dark:text-neutral-400" [attr.title]="artist">
             {{ artist }}
           </p>
+        }
         }
       </div>
       </button>
@@ -45,14 +58,15 @@
         <app-track-menu (closed)="trackMenuOpen.set(false)" />
       }
     </header>
-    <app-control-panel>
+    <app-control-panel class="flex min-h-0 flex-1">
       <div
         vinyl
-        class="relative grid w-full min-w-0 place-items-center"
+        class="relative grid min-h-24 w-full min-w-0 flex-1 place-items-center [container-type:size]"
       >
         <button
           app-vinyl
-          class="!w-full !h-auto aspect-square"
+          class="!h-[min(100cqw,100cqh)] !w-[min(100cqw,100cqh)] aspect-square disabled:cursor-wait"
+          [disabled]="!audio.trackReady()"
           type="button"
           aria-label="Vinyl record for scratching"
         ></button>
@@ -62,10 +76,18 @@
         }
       </div>
       @if (preferences.showPitch()) {
-        <app-pitch-panel pitch class="block min-w-0" layout="bottom" />
+        <app-pitch-panel pitch class="block min-w-0 shrink-0" layout="bottom" />
       }
     </app-control-panel>
   </section>
+  @if (dragOver()) {
+    <div class="pointer-events-none fixed inset-4 z-40 grid place-items-center rounded-3xl border-2 border-dashed border-orange-500 bg-[var(--app-background)] p-6 text-center">
+      <p class="rounded-2xl bg-orange-500/15 p-8 text-xl font-bold">Drop an audio file to replace the track</p>
+    </div>
+  }
+  @if (dropError()) {
+    <p role="alert" class="fixed bottom-4 left-1/2 z-40 max-w-[90vw] -translate-x-1/2 rounded-xl bg-neutral-900 px-4 py-3 text-sm text-white">{{ dropError() }}</p>
+  }
 </main>
 @if (showAudioNotice()) {
   <app-audio-notice (dismissed)="dismissAudioNotice()" />

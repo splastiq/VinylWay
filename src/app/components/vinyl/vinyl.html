@@ -10,6 +10,9 @@
   aria-hidden="true"
 >
   <span #label class="absolute inset-[34%] grid place-items-center rounded-full bg-[#7f9ba9]">
+    @if (audio.metadataLoading() || audio.artworkLoading()) {
+      <span class="absolute inset-0 animate-pulse rounded-full bg-neutral-300 motion-reduce:animate-none dark:bg-neutral-700"></span>
+    }
     @if (audio.artworkUrl(); as artwork) {
       <img
         class="pointer-events-none absolute inset-0 h-full w-full rounded-full object-cover"
@@ -18,6 +21,8 @@
         decoding="async"
         draggable="false"
         (error)="audio.discardArtwork(artwork)"
+        (load)="audio.finishArtwork(artwork)"
+        [class.opacity-0]="audio.artworkLoading()"
       />
     }
     <span

@@ -1,5 +1,5 @@
-<div class="grid min-w-0 gap-4">
-  <div class="grid min-w-0 gap-2">
+<div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 [@media(max-height:700px)]:gap-2">
+  <div class="grid min-w-0 shrink-0 gap-2">
     <div
       class="flex items-center justify-between gap-3 text-sm tabular-nums text-slate-600 dark:text-[rgba(244,239,229,0.72)]"
     >
@@ -15,8 +15,8 @@
           @if (analysis.keyText(); as key) {
             <span>{{ key }}</span>
           }
-          @if (analysis.analyzing()) {
-            <span class="font-normal opacity-60">Analyzing…</span>
+          @if (analysis.analyzing() || audio.waveformLoading()) {
+            <span class="inline-block h-3 w-24 animate-pulse rounded bg-neutral-300 motion-reduce:animate-none dark:bg-neutral-700" aria-label="Analyzing BPM and key"></span>
           }
         </span>
       }
@@ -28,7 +28,7 @@
   </div>
   <ng-content select="[vinyl]" />
   <ng-content select="[pitch]" />
-  <div class="grid grid-cols-4 gap-2">
+  <div class="grid shrink-0 grid-cols-4 gap-2">
     @for (index of cues.indices(); track index) {
       @let cueTime = cues.times()[index];
       <button
@@ -37,7 +37,7 @@
         [style.color]="cues.colors[index]"
         [style.background-color]="cues.colors[index] + (cueTime == null ? '18' : '38')"
         type="button"
-        [disabled]="!audio.buffer()"
+        [disabled]="!audio.trackReady()"
         [attr.title]="
           cueTime == null
             ? 'Set CUE ' + (index + 1)
@@ -65,12 +65,12 @@
     }
   </div>
 
-  <div class="grid gap-2" [class.grid-cols-4]="!preferences.showLoop()" [class.grid-cols-5]="preferences.showLoop()">
+  <div class="grid shrink-0 gap-2" [class.grid-cols-4]="!preferences.showLoop()" [class.grid-cols-5]="preferences.showLoop()">
     <button
       class="min-h-[3.2rem] px-2 py-[0.8rem] rounded-full border-0 [background:linear-gradient(135deg,#ff9958,#ff7b3d)] text-[#1c0d06] transition-[transform,background,opacity] duration-[140ms] disabled:opacity-[0.42] disabled:cursor-not-allowed enabled:hover:-translate-y-px"
       type="button"
       [attr.aria-label]="audio.isPlaying() ? 'Pause' : 'Play'"
-      [disabled]="!audio.buffer()"
+      [disabled]="!audio.trackReady()"
       appPointerAction
       (activated)="togglePlay()"
     >
@@ -81,7 +81,7 @@
       type="button"
       title="Back to start"
       aria-label="Back to start"
-      [disabled]="!audio.buffer()"
+      [disabled]="!audio.trackReady()"
       appPointerAction
       (activated)="audio.rewindToStart()"
     >
@@ -93,7 +93,7 @@
       title="Hold to mute"
       aria-label="Mute while held"
       [attr.aria-pressed]="audio.isMuted()"
-      [disabled]="!audio.buffer()"
+      [disabled]="!audio.trackReady()"
       (pointerdown)="holdMute($event)"
       (pointerup)="endMute($event)"
       (pointercancel)="endMute($event)"
@@ -113,7 +113,7 @@
       title="Reverse playback"
       aria-label="Reverse playback"
       [attr.aria-pressed]="audio.isReversed()"
-      [disabled]="!audio.buffer()"
+      [disabled]="!audio.trackReady()"
       appPointerAction
       (activated)="audio.toggleReverse()"
     >
@@ -121,19 +121,20 @@
       <span class="block text-[10px] font-bold">REV</span>
     </button>
     @if (preferences.showLoop()) {
-      <button type="button" class="min-h-[3.2rem] rounded-full border border-black/10 bg-black/5 px-1 py-2 text-slate-900 disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-[#f4efe5] aria-pressed:border-orange-500 aria-pressed:bg-orange-500/20 aria-pressed:text-orange-600 dark:aria-pressed:text-orange-300"
-        [disabled]="!audio.buffer()" [attr.aria-pressed]="!!audio.activeLoop()"
+      <button type="button" class="relative min-h-[3.2rem] rounded-full border border-black/10 bg-black/5 px-1 py-2 text-slate-900 disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-[#f4efe5] aria-pressed:border-orange-500 aria-pressed:bg-orange-500/20 aria-pressed:text-orange-600 dark:aria-pressed:text-orange-300"
+        [disabled]="!audio.trackReady()" [attr.aria-pressed]="!!audio.activeLoop()"
         [attr.aria-label]="audio.activeLoop() ? 'Exit loop' : 'Set ' + preferences.loopBars() + '-bar loop'"
         appPointerAction (activated)="audio.toggleRegionLoop(analysis.analysis()?.bpm, preferences.loopBars())">
         <i class="bi bi-repeat" aria-hidden="true"></i>
         <span class="block text-[10px] font-bold">LOOP</span>
+        <span class="absolute -right-1 -top-1 min-w-5 rounded-full border border-orange-500/30 bg-orange-100 px-1 text-[10px] font-bold leading-5 text-orange-800 dark:bg-orange-950 dark:text-orange-200">{{ audio.activeLoopBars() ?? preferences.loopBars() }}</span>
       </button>
     }
   </div>
   @if (audio.loopMessage()) {
-    <p role="status" class="text-center text-xs text-neutral-500 dark:text-neutral-400">{{ audio.loopMessage() }}</p>
+    <p role="status" class="shrink-0 text-center text-xs text-neutral-500 dark:text-neutral-400">{{ audio.loopMessage() }}</p>
   }
   @if (audio.keyLockNotice()) {
-    <p role="status" class="text-center text-xs text-neutral-500 dark:text-neutral-400">{{ audio.keyLockNotice() }}</p>
+    <p role="status" class="shrink-0 text-center text-xs text-neutral-500 dark:text-neutral-400">{{ audio.keyLockNotice() }}</p>
   }
 </div>

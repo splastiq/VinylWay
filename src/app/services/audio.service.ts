@@ -63,30 +63,71 @@ export class AudioService implements OnDestroy {
   private demoDisplayName: string | null = null;
   private demoTitle: string | null = null;
   private demoArtist: string | null = null;
+  private demoMetadataReady = false;
+  readonly trackLoading = signal(true);
+  readonly metadataLoading = signal(true);
+  readonly waveformLoading = signal(false);
+  readonly artworkLoading = signal(false);
+  readonly trackReady = computed(() => !!this.buffer() && !this.trackLoading() &&
+    !this.metadataLoading() && !this.waveformLoading() && !this.artworkLoading());
   private destroyed = false;
   readonly artworkUrl = signal<string | null>(null);
 
   private setArtwork(artwork: Blob | null): void {
     const previous = this.artworkUrl();
     this.artworkUrl.set(artwork ? URL.createObjectURL(artwork) : null);
+    this.artworkLoading.set(!!artwork);
     if (previous) URL.revokeObjectURL(previous);
   }
 
   private async loadMetadata(file: Blob, version: number, demo = false): Promise<void> {
-    const { artwork, displayName, title, artist } = await extractTrackMetadata(file);
-    if (this.destroyed) return;
-    if (demo) {
-      this.demoArtwork = artwork;
-      this.demoDisplayName = displayName;
-      this.demoTitle = title;
-      this.demoArtist = artist;
+    try {
+      const { artwork, displayName, title, artist } = await extractTrackMetadata(file);
+      if (this.destroyed) return;
+      if (demo) {
+        this.demoArtwork = artwork;
+        this.demoDisplayName = displayName;
+        this.demoTitle = title;
+        this.demoArtist = artist;
+        this.demoMetadataReady = true;
+      }
+      if (version === this.loadVersion) {
+        this.setArtwork(artwork);
+        if (displayName) this._trackName.set(displayName);
+        this._trackTitle.set(title);
+        this._trackArtist.set(artist);
+      }
+    } catch (error) {
+      console.warn('[metadata] unavailable', error);
+    } finally {
+      if (version === this.loadVersion) this.metadataLoading.set(false);
     }
-    if (version === this.loadVersion) {
-      this.setArtwork(artwork);
-      if (displayName) this._trackName.set(displayName);
-      this._trackTitle.set(title);
-      this._trackArtist.set(artist);
-    }
+  }
+
+  finishArtwork(url: string): void {
+    if (this.artworkUrl() === url) this.artworkLoading.set(false);
+  }
+
+  finishWaveformPreparation(buffer: AudioBuffer): void {
+    if (this._s.buffer === buffer) this.waveformLoading.set(false);
+  }
+
+  private beginTrackLoad(): void {
+    this.trackLoading.set(true);
+    this.metadataLoading.set(true);
+    this.waveformLoading.set(false);
+    this.setArtwork(null);
+    this.clearRegionLoop();
+    this.motorRamp = null;
+    this._s.buffer = null;
+    this._s.isPlaying = false;
+    this._s.isDragging = false;
+    this._s.targetSpeed = this._s.renderSpeed = 0;
+    this._buffer.set(null);
+    this._isPlaying.set(false);
+    this._isDragging.set(false);
+    this._trackId.set(null);
+    this.requestFrame();
   }
 
   discardArtwork(url: string): void {
@@ -161,10 +202,12 @@ export class AudioService implements OnDestroy {
   readonly playhead = this._playhead.asReadonly();
   readonly isLooping = signal(true);
   readonly activeLoop = signal<LoopRegion | null>(null);
+  readonly activeLoopBars = signal<number | null>(null);
   readonly loopMessage = signal('');
 
   clearRegionLoop(): void {
     this.activeLoop.set(null);
+    this.activeLoopBars.set(null);
     this.loopMessage.set('');
     this.workletSeek = true;
     this.requestFrame();
@@ -184,7 +227,8 @@ export class AudioService implements OnDestroy {
       return;
     }
     this.activeLoop.set(region);
-    this.loopMessage.set('Loop active: ' + bars + ' bars.');
+    this.activeLoopBars.set(bars);
+    this.loopMessage.set('');
     this._scheduleSmoothing();
   }
   readonly isReversed = signal(false);
@@ -672,6 +716,7 @@ export class AudioService implements OnDestroy {
     s.lastOutputRight = 0;
 
     this._buffer.set(buffer);
+    this.waveformLoading.set(true);
     this._isPlaying.set(false);
     this._isDragging.set(false);
     this._playhead.set(0);
@@ -686,6 +731,7 @@ export class AudioService implements OnDestroy {
 
   async loadTrack(file: File): Promise<void> {
     const version = ++this.loadVersion;
+    this.beginTrackLoad();
     this._trackName.set('Loading...');
     this._trackTitle.set(null);
     this._trackArtist.set(null);
@@ -701,7 +747,7 @@ export class AudioService implements OnDestroy {
         `file:${file.name}:${file.size}:${file.lastModified}`,
       );
       this.trackStorage.save(file);
-      void this.loadMetadata(file, version);
+      await this.loadMetadata(file, version);
     } catch (err) {
       if (version !== this.loadVersion) return;
       console.error(err);
@@ -716,17 +762,22 @@ export class AudioService implements OnDestroy {
       this._trackName.set('Loading error');
       this._trackStatus.set('Could not decode this audio file');
       this.scheduleIdleSuspend();
+      this.metadataLoading.set(false);
+      this.waveformLoading.set(false);
+    } finally {
+      if (version === this.loadVersion) this.trackLoading.set(false);
     }
   }
 
   async loadDemoTrack(): Promise<void> {
     const version = ++this.loadVersion;
+    this.beginTrackLoad();
     this._trackName.set('Loading demo...');
     this._trackTitle.set(null);
     this._trackArtist.set(null);
     this._trackStatus.set('Loading scratch_tool.mp3');
     try {
-      if (this._s.demoBuffer) {
+      if (this._s.demoBuffer && this.demoMetadataReady) {
         this._applyBuffer(
           this._s.demoBuffer,
           'scratch_tool.mp3',
@@ -738,6 +789,7 @@ export class AudioService implements OnDestroy {
         if (this.demoDisplayName) this._trackName.set(this.demoDisplayName);
         this._trackTitle.set(this.demoTitle);
         this._trackArtist.set(this.demoArtist);
+        this.metadataLoading.set(false);
         return;
       }
 
@@ -752,12 +804,16 @@ export class AudioService implements OnDestroy {
       this._s.demoBuffer = decoded;
       this._applyBuffer(decoded, 'scratch_tool.mp3', 'Demo track ready', 'demo:scratch_tool.mp3');
       this.trackStorage.save(null);
-      void this.loadMetadata(file, version, true);
+      await this.loadMetadata(file, version, true);
     } catch (err) {
       if (version !== this.loadVersion) return;
       console.error(err);
       this._trackName.set('Demo loading error');
       this._trackStatus.set('Could not load the demo track');
+      this.metadataLoading.set(false);
+      this.waveformLoading.set(false);
+    } finally {
+      if (version === this.loadVersion) this.trackLoading.set(false);
     }
   }
 
@@ -822,7 +878,7 @@ export class AudioService implements OnDestroy {
 
   togglePlayback(): void {
     const s = this._s;
-    if (!s.buffer) return;
+    if (!s.buffer || !this.trackReady()) return;
     this.workletSeek = true;
 
     // Record intent immediately; a pending iOS resume must not queue toggles.
@@ -927,7 +983,7 @@ export class AudioService implements OnDestroy {
   // ── Vinyl drag / scratch ─────────────────────────────────────────────────
   beginDrag(pointerId: number, angle: number, radius: number): boolean {
     const s = this._s;
-    if (!s.buffer || radius < MIN_DRAG_RADIUS) return false;
+    if (!s.buffer || !this.trackReady() || radius < MIN_DRAG_RADIUS) return false;
     this.motorRamp = null;
 
     s.isDragging = true;

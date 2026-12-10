@@ -9,6 +9,7 @@ import { PointerActionDirective } from '../../directives/pointer-action.directiv
 import { TrackMenuComponent } from '../track-menu/track-menu';
 import { AudioNoticeComponent } from '../audio-notice/audio-notice';
 import { PitchBendComponent } from '../pitch-bend/pitch-bend';
+import { isAudioFile } from '../../utils/audio-file';
 
 const AUDIO_NOTICE_KEY = 'vibeskrtch-audio-notice';
 const LEGACY_AUDIO_NOTICE_KEY = 'vibeskratcher-audio-notice';
@@ -21,6 +22,46 @@ const LEGACY_AUDIO_NOTICE_KEY = 'vibeskratcher-audio-notice';
 })
 export class PlayerComponent implements OnDestroy {
   protected readonly audio = inject(AudioService);
+  protected readonly dragOver = signal(false);
+  protected readonly dropError = signal('');
+  private dragDepth = 0;
+  private readonly cancelDrop = () => { this.dragDepth = 0; this.dragOver.set(false); };
+
+  protected onDragEnter(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    this.dragDepth++;
+    this.dragOver.set(true);
+    this.dropError.set('');
+  }
+
+  protected onDragOver(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }
+
+  protected onDragLeave(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    this.dragDepth = Math.max(0, this.dragDepth - 1);
+    if (!this.dragDepth) this.dragOver.set(false);
+  }
+
+  protected async onDrop(event: DragEvent): Promise<void> {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    this.cancelDrop();
+    const files = event.dataTransfer.files;
+    if (files.length !== 1 || !isAudioFile(files[0])) {
+      this.dropError.set('Drop one audio file (MP3, WAV, FLAC, M4A, OGG or another supported audio format).');
+      return;
+    }
+    this.dropError.set('');
+    this.menuOpen.set(false);
+    this.trackMenuOpen.set(false);
+    this.audio.unlockAudioSync();
+    await this.audio.loadTrack(files[0]);
+  }
 
   private readonly preventMobileZoom = (event: Event): void => {
     if (!window.matchMedia('(max-width: 920px)').matches) return;
@@ -29,6 +70,8 @@ export class PlayerComponent implements OnDestroy {
   };
 
   constructor() {
+    window.addEventListener('blur', this.cancelDrop);
+    window.addEventListener('dragend', this.cancelDrop);
     try {
       // Migrate the pre-1.7.1 key so returning users don't see the notice again.
       if (localStorage.getItem(LEGACY_AUDIO_NOTICE_KEY) === 'seen') {
@@ -45,6 +88,8 @@ export class PlayerComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    window.removeEventListener('blur', this.cancelDrop);
+    window.removeEventListener('dragend', this.cancelDrop);
     document.removeEventListener('gesturestart', this.preventMobileZoom);
     document.removeEventListener('gesturechange', this.preventMobileZoom);
     document.removeEventListener('dblclick', this.preventMobileZoom);

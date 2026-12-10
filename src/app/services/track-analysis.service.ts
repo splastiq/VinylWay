@@ -74,10 +74,12 @@ export class TrackAnalysisService {
       response = await computePeaks(buffer, !cached);
     } catch (error) {
       console.warn('[analysis] peaks failed', error);
+      this.audio.finishWaveformPreparation(buffer);
       return;
     }
     if (version !== this.runVersion) return;
     this._peaks.set(response.peaks);
+    this.audio.finishWaveformPreparation(buffer);
     if (cached || !response.signals) return;
 
     this._analyzing.set(true);

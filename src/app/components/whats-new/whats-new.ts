@@ -16,6 +16,12 @@ export class WhatsNewComponent {
   protected readonly version = APP_VERSION;
   protected readonly sourceUrl = 'https://github.com/splastiq/vibeskrtch';
   protected readonly releases = [
+    { version: '1.12.0', title: 'More room to play.', changes: [
+      'The player fills the screen height; the record adapts to the space left by visible controls on mobile and desktop.',
+      'The LOOP button now shows its length in a badge instead of a message below the player.',
+      'Drag and drop an audio file onto the desktop player to replace the current track.',
+      'Loading placeholders for track details, artwork and waveform. Play and scratching become available when the track is ready.',
+    ] },
     { version: '1.11.0', title: 'A new audio engine.', changes: [
       'AudioWorklet audio rendering and SoundTouchJS WSOLA Key Lock replace the simplified pitch-lock algorithm. Requires HTTPS or localhost; non-secure connections retain vinyl playback without Key Lock.',
       'Playback, scratching, reverse, bar loops and motor ramps render on the audio thread, independently of interface updates.',
