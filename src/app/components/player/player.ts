@@ -10,6 +10,8 @@ import { TrackMenuComponent } from '../track-menu/track-menu';
 import { AudioNoticeComponent } from '../audio-notice/audio-notice';
 import { PitchBendComponent } from '../pitch-bend/pitch-bend';
 import { isAudioFile } from '../../utils/audio-file';
+import { ViewportFitDirective } from '../../directives/viewport-fit.directive';
+import { ScreenAwakeService } from '../../services/screen-awake.service';
 
 const AUDIO_NOTICE_KEY = 'vibeskrtch-audio-notice';
 const LEGACY_AUDIO_NOTICE_KEY = 'vibeskratcher-audio-notice';
@@ -18,9 +20,10 @@ const LEGACY_AUDIO_NOTICE_KEY = 'vibeskratcher-audio-notice';
   selector: 'app-player',
   templateUrl: './player.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [VinylComponent, PitchPanelComponent, ControlPanelComponent, SettingsMenuComponent, TrackMenuComponent, AudioNoticeComponent, PitchBendComponent, PointerActionDirective],
+  imports: [VinylComponent, PitchPanelComponent, ControlPanelComponent, SettingsMenuComponent, TrackMenuComponent, AudioNoticeComponent, PitchBendComponent, PointerActionDirective, ViewportFitDirective],
 })
 export class PlayerComponent implements OnDestroy {
+  private readonly screenAwake = inject(ScreenAwakeService);
   protected readonly audio = inject(AudioService);
   protected readonly dragOver = signal(false);
   protected readonly dropError = signal('');

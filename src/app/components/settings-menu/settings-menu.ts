@@ -7,6 +7,7 @@ import { APP_VERSION } from '../../app.version';
 import { ACCENTS } from '../../utils/accent';
 import { TrackAnalysisService } from '../../services/track-analysis.service';
 import { layoutDiagnostics } from '../../utils/layout-diagnostics';
+import { ScreenAwakeService } from '../../services/screen-awake.service';
 
 @Component({
   selector: 'app-settings-menu',
@@ -18,6 +19,7 @@ import { layoutDiagnostics } from '../../utils/layout-diagnostics';
 export class SettingsMenuComponent {
   protected readonly version = APP_VERSION;
   protected readonly accents = ACCENTS;
+  protected readonly screenAwake = inject(ScreenAwakeService);
   protected readonly layoutReport = signal('');
   protected inspectLayout(): void {
     this.layoutReport.set(this.layoutReport() ? '' : layoutDiagnostics());

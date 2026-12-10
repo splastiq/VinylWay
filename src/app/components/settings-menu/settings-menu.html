@@ -12,6 +12,14 @@
 >
 
   <h1 class="mb-4 text-base font-bold tracking-[0.08em]">VIBESKRTCH</h1>
+  <label class="mb-3 flex cursor-pointer items-center justify-between gap-4 text-sm">
+    Keep Screen Awake
+    <input type="checkbox" role="switch" class="peer sr-only" [checked]="preferences.keepScreenOn()" (change)="preferences.toggleKeepScreenOn()" />
+    <span class="relative h-6 w-11 shrink-0 rounded-full bg-neutral-300 transition-colors after:absolute after:left-1 after:top-1 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-accent peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-accent" aria-hidden="true"></span>
+  </label>
+  @if (preferences.keepScreenOn()) {
+    <p role="status" class="mb-3 text-xs text-neutral-500 dark:text-neutral-400">{{ screenAwake.active() ? 'Screen wake lock active' : screenAwake.notice() || 'Requesting screen wake lock…' }}</p>
+  }
   <fieldset class="mb-4 border-b border-black/10 pb-3 dark:border-white/10">
     <legend class="mb-2 text-sm">Accent Color</legend>
     <div class="grid grid-cols-6 gap-2">

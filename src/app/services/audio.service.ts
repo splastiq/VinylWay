@@ -446,7 +446,6 @@ export class AudioService implements OnDestroy {
         return;
       }
       s.renderSpeed = 0;
-      this.background.sleep();
       if (s.audioContext?.state === 'running') {
         void s.audioContext.suspend().catch(() => {});
       }
@@ -620,7 +619,6 @@ export class AudioService implements OnDestroy {
 
     processor.connect(masterGain);
     masterGain.connect(ctx.destination);
-    this.background.attach(ctx, masterGain);
 
     s.audioContext = ctx;
     ctx.onstatechange = () => {
@@ -1041,6 +1039,7 @@ export class AudioService implements OnDestroy {
     this._isDragging.set(true);
     this._trackStatus.set('Manual record control');
     this.background.unlock();
+    this.syncWorklet();
     this._startAnimationLoop();
     this.scheduleIdleSuspend();
     return true;
@@ -1051,6 +1050,7 @@ export class AudioService implements OnDestroy {
     if (!s.isDragging || pointerId !== s.activePointerId) return;
     if (radius < MIN_DRAG_RADIUS) {
       s.targetSpeed = 0;
+      this.syncWorklet();
       return;
     }
 
@@ -1075,6 +1075,7 @@ export class AudioService implements OnDestroy {
           ? 'Scrubbing forward'
           : 'Scrubbing backward';
     this._trackStatus.set(label);
+    this.syncWorklet();
   }
 
   endDrag(pointerId: number): void {
@@ -1089,5 +1090,6 @@ export class AudioService implements OnDestroy {
     this._isPlaying.set(s.isPlaying);
     this._trackStatus.set(s.isPlaying ? 'Playing' : 'Paused');
     this.scheduleIdleSuspend();
+    this.syncWorklet();
   }
 }

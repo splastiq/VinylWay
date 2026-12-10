@@ -16,6 +16,12 @@ export class WhatsNewComponent {
   protected readonly version = APP_VERSION;
   protected readonly sourceUrl = 'https://github.com/splastiq/vibeskrtch';
   protected readonly releases = [
+    { version: '1.13.1', title: 'Stay awake. Keep scratching.', changes: [
+      'Restored direct audio output without a media-element bridge. Scratch gestures now send audio updates immediately and reset when interrupted.',
+      'New Keep Screen Awake setting, enabled by default, prevents automatic screen lock when supported over HTTPS. Manual locking and system restrictions still apply.',
+      'Constrained the standalone player to the visible viewport to keep bottom controls inside the safe area.',
+      'Lock-screen media controls remain available, but uninterrupted playback under iOS screen lock is not guaranteed.',
+    ] },
     { version: '1.13.0', title: 'Make it yours.', changes: [
       'Choose one of six accent colors, including monochrome waveform progress, and enjoy translucent blurred menus.',
       'Loop sizes now count beats, not bars. Hold LOOP to cycle 4, 8, 16, 32 beats; tap to toggle the loop.',

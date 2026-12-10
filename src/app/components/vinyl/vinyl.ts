@@ -38,7 +38,7 @@ const LABEL_BEND_IDLE_MS = 140;
     '(pointerup)': 'onPointerUp($event)',
     '(pointercancel)': 'onPointerUp($event)',
     '(lostpointercapture)': 'onLostCapture($event)',
-    '(window:blur)': 'endLabelGesture()',
+    '(window:blur)': 'cancelGesture()',
   },
 })
 export class VinylComponent {
@@ -52,6 +52,7 @@ export class VinylComponent {
   private lastRotation = NaN;
   private labelGesture: { pointerId: number; radius: number; angle: number | null } | null = null;
   private labelIdleTimer: ReturnType<typeof setTimeout> | undefined;
+  private scratchPointer: number | null = null;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -67,7 +68,7 @@ export class VinylComponent {
       // change detection on every pointermove (≈60 Hz while scratching).
       host.addEventListener('pointermove', this.onPointerMove, { passive: true });
       destroyRef.onDestroy(() => {
-        this.endLabelGesture();
+        this.cancelGesture();
         remove();
         host.removeEventListener('pointermove', this.onPointerMove);
       });
@@ -83,6 +84,7 @@ export class VinylComponent {
 
   onPointerDown(event: PointerEvent): void {
     if (event.button !== 0 || this.labelGesture || this.audio.isDragging()) return;
+    event.preventDefault();
     // Must be synchronous so iOS Safari allows audio in this gesture
     this.audio.unlockAudioSync();
     this.rect = this.elRef.nativeElement.getBoundingClientRect();
@@ -100,6 +102,7 @@ export class VinylComponent {
       return;
     }
     if (this.audio.beginDrag(event.pointerId, angle, radius)) {
+      this.scratchPointer = event.pointerId;
       this.elRef.nativeElement.setPointerCapture(event.pointerId);
     }
   }
@@ -142,7 +145,22 @@ export class VinylComponent {
       this.endLabelGesture();
       return;
     }
-    this.audio.endDrag(event.pointerId);
+    if (this.scratchPointer === event.pointerId) {
+      this.scratchPointer = null;
+      this.audio.endDrag(event.pointerId);
+      this.rect = null;
+    }
+  }
+
+  protected cancelGesture(): void {
+    this.endLabelGesture();
+    const pointer = this.scratchPointer;
+    this.scratchPointer = null;
+    this.rect = null;
+    if (pointer === null) return;
+    this.audio.endDrag(pointer);
+    const el = this.elRef.nativeElement;
+    if (el.hasPointerCapture(pointer)) el.releasePointerCapture(pointer);
   }
 
   protected endLabelGesture(): void {

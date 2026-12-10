@@ -1,8 +1,9 @@
 <main
+  appViewportFit
   [attr.data-audio-engine]="audio.audioEngine()"
   [attr.data-audio-underruns]="audio.audioUnderruns()"
   (dragover)="rejectDrop($event)" (drop)="rejectDrop($event)" (contextmenu)="$event.preventDefault()"
-  class="relative flex h-[100dvh] flex-col overflow-x-hidden overflow-y-auto overscroll-none touch-pan-y bg-[var(--app-background)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pwa:fixed pwa:top-0 pwa:left-0 pwa:right-0 pwa:h-[100lvh] deck:px-5 deck:py-4 text-slate-900 dark:text-[#f4efe5] select-none [--pitch-track-h:12rem]"
+  class="relative flex h-[100dvh] flex-col overflow-x-hidden overflow-y-auto overscroll-none touch-pan-y bg-[var(--app-background)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pwa:fixed pwa:top-0 pwa:left-0 pwa:right-0 pwa:h-[100lvh] pwa:max-h-[var(--app-visible-height,100dvh)] deck:px-5 deck:py-4 text-slate-900 dark:text-[#f4efe5] select-none [--pitch-track-h:12rem]"
 >
   <section
     [attr.aria-busy]="audio.trackLoading() || audio.metadataLoading() || audio.waveformLoading() || audio.artworkLoading()"

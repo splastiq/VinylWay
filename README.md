@@ -70,14 +70,21 @@ npm run test:audio
 
 ### Background playback checks
 
-Audio is routed to a real HTML audio element through a MediaStream destination
-where available, with direct Web Audio fallback if media output is unavailable.
+Audio is routed directly from the AudioWorklet through master gain to the
+AudioContext destination. The MediaStream/HTML audio output introduced in 1.13.0
+has been removed to prioritize scratch response and avoid media-element startup
+and pause events interfering with touch gestures.
 Supported browsers request `navigator.audioSession.type = 'playback'` and expose
 Media Session play/pause/seek controls. No silent keepalive audio is used.
 Transport commands are sent independently of animation frames so lock-screen
 controls do not depend on requestAnimationFrame running in the background.
 
-Actual iPhone behavior still requires device verification: start audible playback,
+Keep Screen Awake is enabled by default and can be disabled in settings. It uses
+Screen Wake Lock on supported HTTPS pages, releases it while hidden, and requests
+it again when the app becomes visible. The OS may deny or release a wake lock,
+especially in power-saving mode. It cannot stop manual locking with the side button.
+
+Actual iPhone background behavior still requires device verification: start audible playback,
 lock the phone for at least 30 seconds, test lock-screen Pause/Play, then unlock
 and check the waveform position. Also test an incoming call/another app taking
 audio focus. Browser/OS interruptions cannot be overridden by Media Session.
