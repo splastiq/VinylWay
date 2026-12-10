@@ -200,4 +200,8 @@
     <span>Version {{ version }}</span>
     <span>What's New <i class="bi bi-arrow-up-right" aria-hidden="true"></i></span>
   </button>
+  <button type="button" class="mt-2 min-h-11 w-full text-left text-xs text-neutral-500 dark:text-neutral-400" appPointerAction (activated)="inspectLayout()" [attr.aria-expanded]="!!layoutReport()">Layout diagnostics</button>
+  @if (layoutReport()) {
+    <pre class="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-black/5 p-2 text-[10px] dark:bg-white/5">{{ layoutReport() }}</pre>
+  }
 </div>

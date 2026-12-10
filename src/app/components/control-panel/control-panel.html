@@ -65,7 +65,7 @@
     }
   </div>
 
-  <div class="grid shrink-0 gap-2" [style.grid-template-columns]="'repeat(' + transportColumns() + ', minmax(0,1fr))'">
+  <div data-transport-controls class="grid shrink-0 gap-2" [style.grid-template-columns]="'repeat(' + transportColumns() + ', minmax(0,1fr))'">
     <button
       class="min-h-[3.2rem] px-2 py-[0.8rem] rounded-full border-0 [background:linear-gradient(135deg,var(--accent-soft),var(--accent))] text-[#1c0d06] transition-[transform,background,opacity] duration-[140ms] disabled:opacity-[0.42] disabled:cursor-not-allowed enabled:hover:-translate-y-px"
       type="button"
