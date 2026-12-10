@@ -20,7 +20,6 @@ import { WaveformPeaks } from './waveform-peaks';
 
 const SCRATCH_WINDOW_SECONDS = 5;
 const ZOOM_MS = 200;
-const PROGRESS_COLOR = '#ff7b3d';
 const waveColorFor = (dark: boolean) => (dark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.35)');
 
 /** A flat CSS colour, or the spectral (RGB 3-band) palette at a given opacity. */
@@ -93,6 +92,7 @@ export class WaveformComponent {
   private ready = false;
   private peaks: WaveformPeaks | null = null;
   private waveColor = waveColorFor(false);
+  private progressColor = '#ff7b3d';
   private colored = true;
   private palette = buildPalette(false);
   private readonly paths: (Path2D | null)[] = new Array(LEVELS ** 3).fill(null);
@@ -138,6 +138,7 @@ export class WaveformComponent {
     effect(() => {
       const dark = this.preferences.isDark();
       this.colored = this.preferences.coloredWaveform();
+      this.progressColor = this.preferences.accentColor();
       this.waveColor = waveColorFor(dark);
       this.palette = buildPalette(dark);
       this.overviewDirty = true;
@@ -289,7 +290,7 @@ export class WaveformComponent {
       if (peaks) {
         this.drawColumns(
           this.zoomRef().nativeElement, peaks, this.viewStart, this.viewSpan, playhead,
-          this.colored ? SPECTRAL_PLAYED : PROGRESS_COLOR,
+          this.colored ? SPECTRAL_PLAYED : this.progressColor,
           this.colored ? SPECTRAL_UNPLAYED : this.waveColor,
         );
       }
@@ -310,7 +311,7 @@ export class WaveformComponent {
     // Base = unplayed look, progress = played look; the reveal transforms
     // switch between them without repainting.
     const base: Paint = this.colored ? SPECTRAL_UNPLAYED : this.waveColor;
-    const played: Paint = this.colored ? SPECTRAL_PLAYED : PROGRESS_COLOR;
+    const played: Paint = this.colored ? SPECTRAL_PLAYED : this.progressColor;
     this.drawColumns(this.baseRef().nativeElement, peaks, 0, duration, Infinity, base, base);
     this.drawColumns(this.progressRef().nativeElement, peaks, 0, duration, Infinity, played, played);
   }

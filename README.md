@@ -54,6 +54,34 @@ seek, pause, motor ramps and sample-rate conversion, not subjective audio qualit
 npm run test:audio
 ```
 
+## Player Controls
+
+- Loop length is measured in beats, not bars: 8 beats at 120 BPM is 4 seconds.
+  Tap LOOP to toggle it; hold for 500 ms to cycle 4, 8, 16, 32 beats. Holding
+  does not also trigger the short-tap action. An active loop keeps its original
+  start when resized, provided the track has enough remaining audio.
+- The pitch panel's minus/plus buttons adjust pitch by 0.1 percentage points;
+  the separate pitch-bend buttons remain temporary speed nudges.
+- Settings include independent Mute/Reverse visibility and six saved accent
+  colors. Monochrome waveform progress follows the accent; spectral colors,
+  uniquely colored CUE markers and the lime loop region keep their semantic colors.
+- On desktop, only the header accepts dropped audio files; drops elsewhere
+  are rejected without navigating away from the player.
+
+### Background playback checks
+
+Audio is routed to a real HTML audio element through a MediaStream destination
+where available, with direct Web Audio fallback if media output is unavailable.
+Supported browsers request `navigator.audioSession.type = 'playback'` and expose
+Media Session play/pause/seek controls. No silent keepalive audio is used.
+Transport commands are sent independently of animation frames so lock-screen
+controls do not depend on requestAnimationFrame running in the background.
+
+Actual iPhone behavior still requires device verification: start audible playback,
+lock the phone for at least 30 seconds, test lock-screen Pause/Play, then unlock
+and check the waveform position. Also test an incoming call/another app taking
+audio focus. Browser/OS interruptions cannot be overridden by Media Session.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

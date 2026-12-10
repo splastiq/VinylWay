@@ -14,6 +14,7 @@ import {
 import { cubicSample } from './audio.helpers';
 import { extractTrackMetadata } from './artwork.helpers';
 import type { TransportControl } from '../../audio/vinyl-renderer';
+import { BackgroundAudio } from './background-audio';
 
 /**
  * Per-frame transport snapshot delivered to frame sinks. The object is reused
@@ -36,6 +37,18 @@ const PLAYHEAD_SIGNAL_INTERVAL_MS = 125;
 
 @Injectable({ providedIn: 'root' })
 export class AudioService implements OnDestroy {
+  private readonly background = new BackgroundAudio({
+    play: () => { if (!this._s.isPlaying) this.togglePlayback(); },
+    pause: () => { if (this._s.isPlaying) this.togglePlayback(); },
+    seek: time => this.seekTo(time),
+  });
+  private readonly onVisibility = () => {
+    if (document.hidden) {
+      if (this._s.activePointerId !== null) this.endDrag(this._s.activePointerId);
+      this.setMuted(false);
+    } else this.requestFrame();
+    this.syncWorklet();
+  };
   private worklet: AudioWorkletNode | null = null;
   private workletBuffer: AudioBuffer | null = null;
   private workletGeneration = 0;
@@ -136,6 +149,7 @@ export class AudioService implements OnDestroy {
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly firstTouch = () => this.unlockAudioSync();
   private readonly finishAudioGesture = () => {
+    if (this._s.isPlaying || this._s.isDragging) this.background.unlock();
     const context = this._s.audioContext;
     if (context && context.state !== 'running' && context.state !== 'closed') {
       this.unlockAudioSync();
@@ -202,18 +216,18 @@ export class AudioService implements OnDestroy {
   readonly playhead = this._playhead.asReadonly();
   readonly isLooping = signal(true);
   readonly activeLoop = signal<LoopRegion | null>(null);
-  readonly activeLoopBars = signal<number | null>(null);
+  readonly activeLoopBeats = signal<number | null>(null);
   readonly loopMessage = signal('');
 
   clearRegionLoop(): void {
     this.activeLoop.set(null);
-    this.activeLoopBars.set(null);
+    this.activeLoopBeats.set(null);
     this.loopMessage.set('');
     this.workletSeek = true;
     this.requestFrame();
   }
 
-  toggleRegionLoop(bpm: number | null | undefined, bars: number): void {
+  toggleRegionLoop(bpm: number | null | undefined, beats: number): void {
     if (this.activeLoop()) { this.clearRegionLoop(); return; }
     const buffer = this._s.buffer;
     if (!buffer) return;
@@ -221,15 +235,30 @@ export class AudioService implements OnDestroy {
       this.loopMessage.set('Loop unavailable: BPM has not been detected.');
       return;
     }
-    const region = createLoopRegion(this._s.playhead, buffer.duration, bpm, bars);
+    const region = createLoopRegion(this._s.playhead, buffer.duration, bpm, beats);
     if (!region) {
-      this.loopMessage.set('Not enough track remaining for ' + bars + ' bars.');
+      this.loopMessage.set('Not enough track remaining for ' + beats + ' beats.');
       return;
     }
     this.activeLoop.set(region);
-    this.activeLoopBars.set(bars);
+    this.activeLoopBeats.set(beats);
     this.loopMessage.set('');
     this._scheduleSmoothing();
+  }
+
+  resizeRegionLoop(bpm: number | null | undefined, beats: number): void {
+    const active = this.activeLoop();
+    if (!active || !bpm || !this._s.buffer) return;
+    const region = createLoopRegion(active.start, this._s.buffer.duration, bpm, beats);
+    if (!region) {
+      this.loopMessage.set('Not enough track remaining for ' + beats + ' beats.');
+      return;
+    }
+    this.activeLoop.set(region);
+    this.activeLoopBeats.set(beats);
+    this.loopMessage.set('');
+    this._scheduleSmoothing();
+    this.requestFrame();
   }
   readonly isReversed = signal(false);
   readonly audioReady = signal(false);
@@ -287,6 +316,11 @@ export class AudioService implements OnDestroy {
   });
 
   constructor() {
+    effect(() => {
+      this.background.metadata(this.trackTitle(), this.trackArtist(), this.artworkUrl());
+      this.background.playing(this.isPlaying());
+    });
+    document.addEventListener('visibilitychange', this.onVisibility);
     try {
       this.isLooping.set(localStorage.getItem('vinyl-way-loop') !== 'disabled');
       this.keyLock.set(localStorage.getItem('vinyl-way-key-lock') === 'true');
@@ -386,6 +420,7 @@ export class AudioService implements OnDestroy {
     if (!keepRunning || time - this.lastPlayheadSignalAt >= PLAYHEAD_SIGNAL_INTERVAL_MS) {
       this.lastPlayheadSignalAt = time;
       this._playhead.set(ph);
+      this.background.position(duration, ph, s.renderSpeed);
     }
     this._isDragging.set(s.isDragging);
 
@@ -411,6 +446,7 @@ export class AudioService implements OnDestroy {
         return;
       }
       s.renderSpeed = 0;
+      this.background.sleep();
       if (s.audioContext?.state === 'running') {
         void s.audioContext.suspend().catch(() => {});
       }
@@ -418,6 +454,8 @@ export class AudioService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    this.background.destroy();
     this.destroyed = true;
     this.setArtwork(null);
     if (this.idleTimer !== null) clearTimeout(this.idleTimer);
@@ -442,6 +480,7 @@ export class AudioService implements OnDestroy {
    */
   unlockAudioSync(): void {
     if (!this._s.audioContext) this._createAudioGraph();
+    if (this._s.isPlaying || this._s.isDragging) this.background.unlock();
     const context = this._s.audioContext!;
     this.audioReady.set(context.state === 'running');
     if (context.state !== 'running' && context.state !== 'closed') {
@@ -581,6 +620,7 @@ export class AudioService implements OnDestroy {
 
     processor.connect(masterGain);
     masterGain.connect(ctx.destination);
+    this.background.attach(ctx, masterGain);
 
     s.audioContext = ctx;
     ctx.onstatechange = () => {
@@ -881,8 +921,8 @@ export class AudioService implements OnDestroy {
     if (!s.buffer || !this.trackReady()) return;
     this.workletSeek = true;
 
-    // Record intent immediately; a pending iOS resume must not queue toggles.
-    this.unlockAudioSync();
+    // Pausing (including a system interruption) must never try to restart the media output.
+    if (!s.isPlaying) this.unlockAudioSync();
 
     if (!s.isPlaying && !s.isDragging) this.preparePlaybackPosition();
 
@@ -897,6 +937,9 @@ export class AudioService implements OnDestroy {
 
     this._isPlaying.set(s.isPlaying);
     this._trackStatus.set(s.isPlaying ? 'Playing' : 'Paused');
+    this.background.playing(s.isPlaying);
+    if (s.isPlaying) this.background.unlock();
+    this.syncWorklet();
     this._startAnimationLoop();
     this.scheduleIdleSuspend();
   }
@@ -910,6 +953,7 @@ export class AudioService implements OnDestroy {
     s.lastVisualPlayhead = s.playhead;
     this._scheduleSmoothing();
     this._playhead.set(s.playhead);
+    this.syncWorklet();
     this.requestFrame();
   }
 
@@ -996,6 +1040,7 @@ export class AudioService implements OnDestroy {
 
     this._isDragging.set(true);
     this._trackStatus.set('Manual record control');
+    this.background.unlock();
     this._startAnimationLoop();
     this.scheduleIdleSuspend();
     return true;

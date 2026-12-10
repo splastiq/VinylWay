@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
+import { Component, computed, effect, inject, untracked, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
 import { AudioService } from '../../services/audio.service';
 import { CueService } from '../../services/cue.service';
 import { PreferencesService } from '../../services/preferences.service';
@@ -16,6 +16,12 @@ import { PointerActionDirective } from '../../directives/pointer-action.directiv
 })
 export class ControlPanelComponent implements OnDestroy {
   private mutePointer: number | null = null;
+
+  constructor() {
+    effect(() => {
+      if (!this.preferences.showMute()) untracked(() => this.releaseMute());
+    });
+  }
 
   holdMute(event: PointerEvent): void {
     if (this.mutePointer !== null || event.button !== 0) return;
@@ -48,6 +54,13 @@ export class ControlPanelComponent implements OnDestroy {
   protected readonly preferences = inject(PreferencesService);
   protected readonly analysis = inject(TrackAnalysisService);
   protected readonly formatTime = formatTime;
+  protected readonly transportColumns = computed(() =>
+    2 + Number(this.preferences.showMute()) + Number(this.preferences.showReverse()) + Number(this.preferences.showLoop()));
+
+  protected cycleLoop(): void {
+    this.preferences.cycleLoopBeats();
+    this.audio.resizeRegionLoop(this.analysis.analysis()?.bpm, this.preferences.loopBeats());
+  }
 
   togglePlay(): void {
     try {

@@ -11,7 +11,7 @@ import { PointerActionDirective } from '../../directives/pointer-action.directiv
       (cancel)="dismissed.emit()">
       <h2 id="audio-notice-title" class="mb-3 text-lg font-bold">Before you press Play</h2>
       <p id="audio-notice-description" class="text-sm leading-relaxed">On iPhone, turn off Silent Mode using the physical switch or Action button if it is enabled. Turn up your media volume, then press Play.</p>
-      <button type="button" autofocus class="mt-5 min-h-11 w-full rounded-xl border border-black/10 bg-black/5 px-4 font-medium outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-white/10 dark:bg-white/5" appPointerAction (activated)="dismissed.emit()">Got it</button>
+      <button type="button" autofocus class="mt-5 min-h-11 w-full rounded-xl border border-black/10 bg-black/5 px-4 font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-white/10 dark:bg-white/5" appPointerAction (activated)="dismissed.emit()">Got it</button>
     </dialog>
   `,
 })

@@ -8,17 +8,22 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { AudioService } from '../../services/audio.service';
+import { PointerActionDirective } from '../../directives/pointer-action.directive';
 
 @Component({
   selector: 'app-pitch-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pitch-panel.html',
+  imports: [PointerActionDirective],
 })
 export class PitchPanelComponent {
   protected readonly audio = inject(AudioService);
   readonly pitchRange = this.audio.pitchRange;
   readonly layout = input<'side' | 'bottom'>('side');
   protected readonly ticks = [10, 20, 30, 40, 60, 70, 80, 90];
+  protected stepPitch(direction: -1 | 1): void {
+    this.audio.setPitchPercent(Math.round((this.audio.pitchPercent() + direction * 0.1) * 10) / 10);
+  }
 
   @ViewChild('pitchTrack') private trackRef!: ElementRef<HTMLElement>;
   private tapStart: { id: number; x: number; y: number; time: number } | null = null;
@@ -96,7 +101,7 @@ export class PitchPanelComponent {
   }
 
   onPitchKey(event: KeyboardEvent): void {
-    const step = event.shiftKey ? 1 : 0.5;
+    const step = event.shiftKey ? 1 : 0.1;
     const current = this.audio.pitchPercent();
     switch (event.key) {
       case 'ArrowUp':

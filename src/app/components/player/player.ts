@@ -30,6 +30,7 @@ export class PlayerComponent implements OnDestroy {
   protected onDragEnter(event: DragEvent): void {
     if (!event.dataTransfer?.types.includes('Files')) return;
     event.preventDefault();
+    event.stopPropagation();
     this.dragDepth++;
     this.dragOver.set(true);
     this.dropError.set('');
@@ -38,11 +39,13 @@ export class PlayerComponent implements OnDestroy {
   protected onDragOver(event: DragEvent): void {
     if (!event.dataTransfer?.types.includes('Files')) return;
     event.preventDefault();
+    event.stopPropagation();
     event.dataTransfer.dropEffect = 'copy';
   }
 
   protected onDragLeave(event: DragEvent): void {
     if (!event.dataTransfer?.types.includes('Files')) return;
+    event.stopPropagation();
     this.dragDepth = Math.max(0, this.dragDepth - 1);
     if (!this.dragDepth) this.dragOver.set(false);
   }
@@ -50,6 +53,7 @@ export class PlayerComponent implements OnDestroy {
   protected async onDrop(event: DragEvent): Promise<void> {
     if (!event.dataTransfer?.types.includes('Files')) return;
     event.preventDefault();
+    event.stopPropagation();
     this.cancelDrop();
     const files = event.dataTransfer.files;
     if (files.length !== 1 || !isAudioFile(files[0])) {
@@ -61,6 +65,13 @@ export class PlayerComponent implements OnDestroy {
     this.trackMenuOpen.set(false);
     this.audio.unlockAudioSync();
     await this.audio.loadTrack(files[0]);
+  }
+
+  protected rejectDrop(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'none';
+    if (event.type === 'drop') this.cancelDrop();
   }
 
   private readonly preventMobileZoom = (event: Event): void => {

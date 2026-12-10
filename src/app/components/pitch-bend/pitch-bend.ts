@@ -7,7 +7,7 @@ import { AudioService } from '../../services/audio.service';
   host: { '(window:blur)': 'release()' },
   template: `
     <button type="button"
-      class="flex h-11 w-11 touch-none select-none items-center justify-center border-0 bg-transparent text-2xl leading-none text-neutral-600 outline-none focus-visible:ring-2 focus-visible:ring-orange-500 disabled:opacity-40 aria-pressed:text-orange-600 dark:text-neutral-400 dark:aria-pressed:text-orange-400"
+      class="flex h-11 w-11 touch-none select-none items-center justify-center border-0 bg-transparent text-2xl leading-none text-neutral-600 outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:opacity-40 aria-pressed:text-accent-600 dark:text-neutral-400 dark:aria-pressed:text-accent-400"
       [disabled]="!audio.buffer()" [attr.aria-pressed]="held()"
       [attr.aria-label]="direction() === -1 ? 'Hold to slow down by 8 percent' : 'Hold to speed up by 8 percent'"
       (pointerdown)="onDown($event)" (pointerup)="onUp($event)"

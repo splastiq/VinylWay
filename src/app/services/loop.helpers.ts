@@ -1,9 +1,9 @@
 export interface LoopRegion { start: number; end: number }
 
-export function createLoopRegion(start: number, duration: number, bpm: number, bars: number): LoopRegion | null {
-  if (![start, duration, bpm, bars].every(Number.isFinite) || start < 0 || bpm <= 0 ||
-      ![4, 8, 16, 32].includes(bars)) return null;
-  const end = start + bars * 4 * 60 / bpm;
+export function createLoopRegion(start: number, duration: number, bpm: number, beats: number): LoopRegion | null {
+  if (![start, duration, bpm, beats].every(Number.isFinite) || start < 0 || bpm <= 0 ||
+      ![4, 8, 16, 32].includes(beats)) return null;
+  const end = start + beats * 60 / bpm;
   return end <= duration ? { start, end } : null;
 }
 

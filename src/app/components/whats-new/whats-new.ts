@@ -16,6 +16,14 @@ export class WhatsNewComponent {
   protected readonly version = APP_VERSION;
   protected readonly sourceUrl = 'https://github.com/splastiq/vibeskrtch';
   protected readonly releases = [
+    { version: '1.13.0', title: 'Make it yours.', changes: [
+      'Choose one of six accent colors, including monochrome waveform progress, and enjoy translucent blurred menus.',
+      'Loop sizes now count beats, not bars. Hold LOOP to cycle 4, 8, 16, 32 beats; tap to toggle the loop.',
+      'Fine-tune pitch with 0.1% minus/plus steps and independently show or hide Mute and Reverse buttons.',
+      'BPM and key share a compact contrast badge. File drops are accepted only in the track header.',
+      'Reduced unwanted text selection and long-press callouts on touch controls; improved full-height PWA layout.',
+      'Added media-element audio output, playback audio-session mode and lock-screen media controls for background playback. Behavior under iOS screen lock still needs device verification.',
+    ] },
     { version: '1.12.0', title: 'More room to play.', changes: [
       'The player fills the screen height; the record adapts to the space left by visible controls on mobile and desktop.',
       'The LOOP button now shows its length in a badge instead of a message below the player.',

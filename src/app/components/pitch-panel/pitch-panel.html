@@ -4,11 +4,11 @@
   </p>
   <div [class]="sliderWrapClass()">
     @if (layout() === 'bottom') {
-      <span class="shrink-0 font-bold" aria-hidden="true">-</span>
+      <button type="button" class="flex h-11 min-w-7 shrink-0 items-center justify-center font-bold" aria-label="Decrease pitch by 0.1 percent" appPointerAction (activated)="stepPitch(-1)">-</button>
     }
     <div
       #pitchTrack
-      class="relative h-[var(--pitch-track-h)] w-6 rounded-full border border-black/10 bg-black/5 touch-none cursor-ns-resize outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-white/[0.12] dark:bg-white/[0.04] group-[.is-horizontal]:h-6 group-[.is-horizontal]:w-auto group-[.is-horizontal]:flex-1 group-[.is-horizontal]:cursor-ew-resize"
+      class="relative h-[var(--pitch-track-h)] w-6 rounded-full border border-black/10 bg-black/5 touch-none cursor-ns-resize outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-white/[0.12] dark:bg-white/[0.04] group-[.is-horizontal]:h-6 group-[.is-horizontal]:w-auto group-[.is-horizontal]:flex-1 group-[.is-horizontal]:cursor-ew-resize"
       role="slider"
       tabindex="0"
       aria-label="Pitch. Double-tap to reset to zero"
@@ -33,18 +33,18 @@
         aria-hidden="true"
       ></span>
       <span
-        class="pointer-events-none absolute left-1/2 h-2 w-9 -translate-x-1/2 -translate-y-1/2 rounded-md border border-orange-500/40 [background:linear-gradient(135deg,#ff9958,#ff7b3d)] group-[.is-horizontal]:top-1/2 group-[.is-horizontal]:left-0 group-[.is-horizontal]:h-9 group-[.is-horizontal]:w-2"
+        class="pointer-events-none absolute left-1/2 h-2 w-9 -translate-x-1/2 -translate-y-1/2 rounded-md border border-accent-500/40 [background:linear-gradient(135deg,var(--accent-soft),var(--accent))] group-[.is-horizontal]:top-1/2 group-[.is-horizontal]:left-0 group-[.is-horizontal]:h-9 group-[.is-horizontal]:w-2"
         [style.top.%]="layout() === 'side' ? audio.pitchThumbTop() : null"
         [style.left.%]="layout() === 'bottom' ? audio.pitchThumbTop() : null"
         aria-hidden="true"
       ></span>
     </div>
     @if (layout() === 'side') {
-      <div class="grid h-[var(--pitch-track-h)] content-between font-bold" aria-hidden="true">
-        <span>-</span><span>0</span><span>+</span>
+      <div class="grid h-[var(--pitch-track-h)] content-between font-bold">
+        <button type="button" aria-label="Decrease pitch by 0.1 percent" appPointerAction (activated)="stepPitch(-1)">-</button><span>0</span><button type="button" aria-label="Increase pitch by 0.1 percent" appPointerAction (activated)="stepPitch(1)">+</button>
       </div>
     } @else {
-      <span class="shrink-0 font-bold" aria-hidden="true">+</span>
+      <button type="button" class="flex h-11 min-w-7 shrink-0 items-center justify-center font-bold" aria-label="Increase pitch by 0.1 percent" appPointerAction (activated)="stepPitch(1)">+</button>
     }
   </div>
   <p class="m-0 text-right text-sm tabular-nums">{{ audio.pitchText() }}</p>

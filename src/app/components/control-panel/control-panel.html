@@ -5,7 +5,7 @@
     >
       <span>{{ audio.currentTimeText() }}</span>
       @if (audio.buffer()) {
-        <span class="min-w-0 truncate text-xs font-bold tracking-wide" aria-live="polite">
+        <span class="min-w-0 truncate rounded-md bg-[var(--app-foreground,#0f172a)] px-2 py-1 text-xs font-bold tracking-wide text-[var(--app-background)]" aria-live="polite">
           @if (analysis.bpmText(); as bpm) {
             <span>{{ bpm }} BPM</span>
           }
@@ -65,9 +65,9 @@
     }
   </div>
 
-  <div class="grid shrink-0 gap-2" [class.grid-cols-4]="!preferences.showLoop()" [class.grid-cols-5]="preferences.showLoop()">
+  <div class="grid shrink-0 gap-2" [style.grid-template-columns]="'repeat(' + transportColumns() + ', minmax(0,1fr))'">
     <button
-      class="min-h-[3.2rem] px-2 py-[0.8rem] rounded-full border-0 [background:linear-gradient(135deg,#ff9958,#ff7b3d)] text-[#1c0d06] transition-[transform,background,opacity] duration-[140ms] disabled:opacity-[0.42] disabled:cursor-not-allowed enabled:hover:-translate-y-px"
+      class="min-h-[3.2rem] px-2 py-[0.8rem] rounded-full border-0 [background:linear-gradient(135deg,var(--accent-soft),var(--accent))] text-[#1c0d06] transition-[transform,background,opacity] duration-[140ms] disabled:opacity-[0.42] disabled:cursor-not-allowed enabled:hover:-translate-y-px"
       type="button"
       [attr.aria-label]="audio.isPlaying() ? 'Pause' : 'Play'"
       [disabled]="!audio.trackReady()"
@@ -87,8 +87,9 @@
     >
       <i class="bi bi-skip-start-fill"></i>
     </button>
+    @if (preferences.showMute()) {
     <button
-      class="min-h-[3.2rem] rounded-full border border-black/10 bg-black/5 px-2 py-2 text-slate-900 transition-colors disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-[#f4efe5] aria-pressed:border-orange-500 aria-pressed:bg-orange-500/20 aria-pressed:text-orange-600 dark:aria-pressed:border-orange-400 dark:aria-pressed:bg-orange-400/20 dark:aria-pressed:text-orange-300"
+      class="min-h-[3.2rem] rounded-full border border-black/10 bg-black/5 px-2 py-2 text-slate-900 transition-colors disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-[#f4efe5] aria-pressed:border-accent-500 aria-pressed:bg-accent-500/20 aria-pressed:text-accent-600 dark:aria-pressed:border-accent-400 dark:aria-pressed:bg-accent-400/20 dark:aria-pressed:text-accent-300"
       type="button"
       title="Hold to mute"
       aria-label="Mute while held"
@@ -107,8 +108,10 @@
       <i class="bi bi-volume-mute" aria-hidden="true"></i>
       <span class="block text-[10px] font-bold">MUTE</span>
     </button>
+    }
+    @if (preferences.showReverse()) {
     <button
-      class="min-h-[3.2rem] rounded-full border border-black/10 bg-black/5 px-2 py-2 text-slate-900 transition-colors disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-[#f4efe5] aria-pressed:border-orange-500 aria-pressed:bg-orange-500/20 aria-pressed:text-orange-600 dark:aria-pressed:border-orange-400 dark:aria-pressed:bg-orange-400/20 dark:aria-pressed:text-orange-300"
+      class="min-h-[3.2rem] rounded-full border border-black/10 bg-black/5 px-2 py-2 text-slate-900 transition-colors disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-[#f4efe5] aria-pressed:border-accent-500 aria-pressed:bg-accent-500/20 aria-pressed:text-accent-600 dark:aria-pressed:border-accent-400 dark:aria-pressed:bg-accent-400/20 dark:aria-pressed:text-accent-300"
       type="button"
       title="Reverse playback"
       aria-label="Reverse playback"
@@ -120,14 +123,16 @@
       <i class="bi bi-arrow-left" aria-hidden="true"></i>
       <span class="block text-[10px] font-bold">REV</span>
     </button>
+    }
     @if (preferences.showLoop()) {
-      <button type="button" class="relative min-h-[3.2rem] rounded-full border border-black/10 bg-black/5 px-1 py-2 text-slate-900 disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-[#f4efe5] aria-pressed:border-orange-500 aria-pressed:bg-orange-500/20 aria-pressed:text-orange-600 dark:aria-pressed:text-orange-300"
+      <button type="button" class="relative min-h-[3.2rem] rounded-full border border-black/10 bg-black/5 px-1 py-2 text-slate-900 disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-[#f4efe5] aria-pressed:border-accent-500 aria-pressed:bg-accent-500/20 aria-pressed:text-accent-600 dark:aria-pressed:text-accent-300"
         [disabled]="!audio.trackReady()" [attr.aria-pressed]="!!audio.activeLoop()"
-        [attr.aria-label]="audio.activeLoop() ? 'Exit loop' : 'Set ' + preferences.loopBars() + '-bar loop'"
-        appPointerAction (activated)="audio.toggleRegionLoop(analysis.analysis()?.bpm, preferences.loopBars())">
+        [attr.aria-label]="audio.activeLoop() ? 'Exit loop' : 'Set ' + preferences.loopBeats() + '-beat loop'"
+        title="Tap to toggle loop. Hold to cycle 4, 8, 16, 32 beats"
+        appPointerAction [activateOnRelease]="true" [longPress]="true" (longPressed)="cycleLoop()" (activated)="audio.toggleRegionLoop(analysis.analysis()?.bpm, preferences.loopBeats())">
         <i class="bi bi-repeat" aria-hidden="true"></i>
         <span class="block text-[10px] font-bold">LOOP</span>
-        <span class="absolute -right-1 -top-1 min-w-5 rounded-full border border-orange-500/30 bg-orange-100 px-1 text-[10px] font-bold leading-5 text-orange-800 dark:bg-orange-950 dark:text-orange-200">{{ audio.activeLoopBars() ?? preferences.loopBars() }}</span>
+        <span class="absolute -right-1 -top-1 min-w-5 rounded-full border border-accent-500/30 bg-accent-100 px-1 text-[10px] font-bold leading-5 text-accent-800 dark:bg-accent-950 dark:text-accent-200">{{ audio.activeLoopBeats() ?? preferences.loopBeats() }}</span>
       </button>
     }
   </div>
