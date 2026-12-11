@@ -14,7 +14,6 @@ import {
 import { cubicSample } from './audio.helpers';
 import { extractTrackMetadata } from './artwork.helpers';
 import type { TransportControl } from '../../audio/vinyl-renderer';
-import { BackgroundAudio } from './background-audio';
 
 /**
  * Per-frame transport snapshot delivered to frame sinks. The object is reused
@@ -37,18 +36,6 @@ const PLAYHEAD_SIGNAL_INTERVAL_MS = 125;
 
 @Injectable({ providedIn: 'root' })
 export class AudioService implements OnDestroy {
-  private readonly background = new BackgroundAudio({
-    play: () => { if (!this._s.isPlaying) this.togglePlayback(); },
-    pause: () => { if (this._s.isPlaying) this.togglePlayback(); },
-    seek: time => this.seekTo(time),
-  });
-  private readonly onVisibility = () => {
-    if (document.hidden) {
-      if (this._s.activePointerId !== null) this.endDrag(this._s.activePointerId);
-      this.setMuted(false);
-    } else this.requestFrame();
-    this.syncWorklet();
-  };
   private worklet: AudioWorkletNode | null = null;
   private workletBuffer: AudioBuffer | null = null;
   private workletGeneration = 0;
@@ -149,7 +136,6 @@ export class AudioService implements OnDestroy {
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly firstTouch = () => this.unlockAudioSync();
   private readonly finishAudioGesture = () => {
-    if (this._s.isPlaying || this._s.isDragging) this.background.unlock();
     const context = this._s.audioContext;
     if (context && context.state !== 'running' && context.state !== 'closed') {
       this.unlockAudioSync();
@@ -316,11 +302,6 @@ export class AudioService implements OnDestroy {
   });
 
   constructor() {
-    effect(() => {
-      this.background.metadata(this.trackTitle(), this.trackArtist(), this.artworkUrl());
-      this.background.playing(this.isPlaying());
-    });
-    document.addEventListener('visibilitychange', this.onVisibility);
     try {
       this.isLooping.set(localStorage.getItem('vinyl-way-loop') !== 'disabled');
       this.keyLock.set(localStorage.getItem('vinyl-way-key-lock') === 'true');
@@ -420,7 +401,6 @@ export class AudioService implements OnDestroy {
     if (!keepRunning || time - this.lastPlayheadSignalAt >= PLAYHEAD_SIGNAL_INTERVAL_MS) {
       this.lastPlayheadSignalAt = time;
       this._playhead.set(ph);
-      this.background.position(duration, ph, s.renderSpeed);
     }
     this._isDragging.set(s.isDragging);
 
@@ -453,8 +433,6 @@ export class AudioService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    document.removeEventListener('visibilitychange', this.onVisibility);
-    this.background.destroy();
     this.destroyed = true;
     this.setArtwork(null);
     if (this.idleTimer !== null) clearTimeout(this.idleTimer);
@@ -479,7 +457,6 @@ export class AudioService implements OnDestroy {
    */
   unlockAudioSync(): void {
     if (!this._s.audioContext) this._createAudioGraph();
-    if (this._s.isPlaying || this._s.isDragging) this.background.unlock();
     const context = this._s.audioContext!;
     this.audioReady.set(context.state === 'running');
     if (context.state !== 'running' && context.state !== 'closed') {
@@ -776,6 +753,9 @@ export class AudioService implements OnDestroy {
     this._trackStatus.set('Decoding audio');
     try {
       const bytes = await file.arrayBuffer();
+      // Snapshot before decoding detaches bytes; restored WebKit files should
+      // not need a second read from their IndexedDB-backed storage.
+      const snapshot = new File([bytes], file.name, { type: file.type, lastModified: file.lastModified });
       const decoded = await this.decodeTrack(bytes);
       if (version !== this.loadVersion) return;
       this._applyBuffer(
@@ -784,8 +764,8 @@ export class AudioService implements OnDestroy {
         'Track loaded and ready to play',
         `file:${file.name}:${file.size}:${file.lastModified}`,
       );
-      this.trackStorage.save(file);
-      await this.loadMetadata(file, version);
+      this.trackStorage.save(snapshot);
+      await this.loadMetadata(snapshot, version);
     } catch (err) {
       if (version !== this.loadVersion) return;
       console.error(err);
@@ -919,8 +899,8 @@ export class AudioService implements OnDestroy {
     if (!s.buffer || !this.trackReady()) return;
     this.workletSeek = true;
 
-    // Pausing (including a system interruption) must never try to restart the media output.
-    if (!s.isPlaying) this.unlockAudioSync();
+    // Record intent immediately; a pending iOS resume must not queue toggles.
+    this.unlockAudioSync();
 
     if (!s.isPlaying && !s.isDragging) this.preparePlaybackPosition();
 
@@ -935,9 +915,6 @@ export class AudioService implements OnDestroy {
 
     this._isPlaying.set(s.isPlaying);
     this._trackStatus.set(s.isPlaying ? 'Playing' : 'Paused');
-    this.background.playing(s.isPlaying);
-    if (s.isPlaying) this.background.unlock();
-    this.syncWorklet();
     this._startAnimationLoop();
     this.scheduleIdleSuspend();
   }
@@ -951,7 +928,6 @@ export class AudioService implements OnDestroy {
     s.lastVisualPlayhead = s.playhead;
     this._scheduleSmoothing();
     this._playhead.set(s.playhead);
-    this.syncWorklet();
     this.requestFrame();
   }
 
@@ -1038,8 +1014,6 @@ export class AudioService implements OnDestroy {
 
     this._isDragging.set(true);
     this._trackStatus.set('Manual record control');
-    this.background.unlock();
-    this.syncWorklet();
     this._startAnimationLoop();
     this.scheduleIdleSuspend();
     return true;
@@ -1050,7 +1024,6 @@ export class AudioService implements OnDestroy {
     if (!s.isDragging || pointerId !== s.activePointerId) return;
     if (radius < MIN_DRAG_RADIUS) {
       s.targetSpeed = 0;
-      this.syncWorklet();
       return;
     }
 
@@ -1075,7 +1048,6 @@ export class AudioService implements OnDestroy {
           ? 'Scrubbing forward'
           : 'Scrubbing backward';
     this._trackStatus.set(label);
-    this.syncWorklet();
   }
 
   endDrag(pointerId: number): void {
@@ -1090,6 +1062,5 @@ export class AudioService implements OnDestroy {
     this._isPlaying.set(s.isPlaying);
     this._trackStatus.set(s.isPlaying ? 'Playing' : 'Paused');
     this.scheduleIdleSuspend();
-    this.syncWorklet();
   }
 }

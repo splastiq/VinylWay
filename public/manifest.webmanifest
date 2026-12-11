@@ -3,7 +3,7 @@
   "short_name": "VIBESKRTCH",
   "description": "Scratch-capable vinyl player with pitch control",
   "display": "standalone",
-  "version": "1.13.2",
+  "version": "1.13.3",
   "author": "Max Khorsun",
   "orientation": "portrait",
   "background_color": "#282828",

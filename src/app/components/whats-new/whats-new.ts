@@ -21,10 +21,9 @@ export class WhatsNewComponent {
       'Expanded layout diagnostics for troubleshooting iPhone screen geometry. Device verification is still needed.',
     ] },
     { version: '1.13.1', title: 'Stay awake. Keep scratching.', changes: [
-      'Restored direct audio output without a media-element bridge. Scratch gestures now send audio updates immediately and reset when interrupted.',
+      'Interrupted record gestures are cleared to avoid leaving the record held.',
       'New Keep Screen Awake setting, enabled by default, prevents automatic screen lock when supported over HTTPS. Manual locking and system restrictions still apply.',
       'Constrained the standalone player to the visible viewport to keep bottom controls inside the safe area.',
-      'Lock-screen media controls remain available, but uninterrupted playback under iOS screen lock is not guaranteed.',
     ] },
     { version: '1.13.0', title: 'Make it yours.', changes: [
       'Choose one of six accent colors, including monochrome waveform progress, and enjoy translucent blurred menus.',
@@ -32,7 +31,6 @@ export class WhatsNewComponent {
       'Fine-tune pitch with 0.1% minus/plus steps and independently show or hide Mute and Reverse buttons.',
       'BPM and key share a compact contrast badge. File drops are accepted only in the track header.',
       'Reduced unwanted text selection and long-press callouts on touch controls; improved full-height PWA layout.',
-      'Added media-element audio output, playback audio-session mode and lock-screen media controls for background playback. Behavior under iOS screen lock still needs device verification.',
     ] },
     { version: '1.12.0', title: 'More room to play.', changes: [
       'The player fills the screen height; the record adapts to the space left by visible controls on mobile and desktop.',

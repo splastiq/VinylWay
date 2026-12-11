@@ -29,7 +29,9 @@ async function settle() { for (let i = 0; i < 10; i++) await Promise.resolve(); 
 
 describe('track preparation readiness', () => {
   let audio: AudioService;
+  let storedTrack: ReturnType<typeof deferred<File | null>>;
   beforeEach(() => {
+    storedTrack = deferred<File | null>();
     vi.stubGlobal('requestAnimationFrame', () => 1);
     vi.stubGlobal('cancelAnimationFrame', () => {});
     vi.stubGlobal('OfflineAudioContext', class { async decodeAudioData() { return buffer(); } });
@@ -38,7 +40,7 @@ describe('track preparation readiness', () => {
     vi.mocked(extractTrackMetadata).mockResolvedValue(EMPTY_METADATA);
     TestBed.configureTestingModule({ providers: [
       AudioService,
-      { provide: TrackStorageService, useValue: { read: () => new Promise(() => {}), save: vi.fn() } },
+      { provide: TrackStorageService, useValue: { read: () => storedTrack.promise, save: vi.fn() } },
       { provide: PreferencesService, useValue: { pitchRange: signal(8), realisticMotor: signal(false) } },
     ] });
     audio = TestBed.inject(AudioService);
@@ -60,6 +62,29 @@ describe('track preparation readiness', () => {
     metadata.resolve(EMPTY_METADATA);
     await loading;
     expect(audio.trackReady()).toBe(true);
+  });
+
+  it('restores tags from a byte snapshot without rereading the stored file after decoding', async () => {
+    const bytes = new ArrayBuffer(8);
+    const read = vi.fn().mockResolvedValueOnce(bytes).mockRejectedValue(new Error('Stored file cannot be reread'));
+    const restored = { ...file('last.mp3'), type: 'audio/mpeg', arrayBuffer: read } as File;
+    vi.spyOn(OfflineAudioContext.prototype, 'decodeAudioData').mockImplementation(async (input) => {
+      structuredClone(input, { transfer: [input] });
+      return buffer();
+    });
+    vi.mocked(extractTrackMetadata).mockResolvedValueOnce({ ...EMPTY_METADATA,
+      title: 'Saved title', artist: 'Saved artist', displayName: 'Saved artist - Saved title' });
+    storedTrack.resolve(restored);
+    await settle();
+    expect(read).toHaveBeenCalledTimes(1);
+    const snapshot = vi.mocked(extractTrackMetadata).mock.calls[0][0];
+    expect(snapshot).not.toBe(restored);
+    expect(snapshot.size).toBe(8);
+    expect(snapshot.type).toBe('audio/mpeg');
+    expect(bytes.byteLength).toBe(0);
+    expect(audio.trackTitle()).toBe('Saved title');
+    expect(audio.trackArtist()).toBe('Saved artist');
+    expect(TestBed.inject(TrackStorageService).save).toHaveBeenCalledWith(snapshot);
   });
 
   it('waits for the matching artwork decode but ignores stale image events', async () => {
