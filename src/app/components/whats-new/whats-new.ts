@@ -16,6 +16,10 @@ export class WhatsNewComponent {
   protected readonly version = APP_VERSION;
   protected readonly sourceUrl = 'https://github.com/splastiq/vibeskrtch';
   protected readonly releases = [
+    { version: '1.13.2', title: 'Room for the record.', changes: [
+      'Reworked the standalone PWA layout to use the full large viewport without a fixed container or visual-viewport height cap. Safe-area padding is retained and the record adapts to the remaining space.',
+      'Expanded layout diagnostics for troubleshooting iPhone screen geometry. Device verification is still needed.',
+    ] },
     { version: '1.13.1', title: 'Stay awake. Keep scratching.', changes: [
       'Restored direct audio output without a media-element bridge. Scratch gestures now send audio updates immediately and reset when interrupted.',
       'New Keep Screen Awake setting, enabled by default, prevents automatic screen lock when supported over HTTPS. Manual locking and system restrictions still apply.',

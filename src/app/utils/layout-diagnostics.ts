@@ -22,6 +22,8 @@ export function layoutDiagnostics(): string {
     visual: window.visualViewport ? { height: window.visualViewport.height, offsetTop: window.visualViewport.offsetTop, scale: window.visualViewport.scale } : null,
     largeViewport, safeTop, safeBottom,
     heightLimit: main ? getComputedStyle(main).maxHeight : null,
+    position: main ? getComputedStyle(main).position : null,
+    document: { clientHeight: document.documentElement.clientHeight, scrollHeight: document.documentElement.scrollHeight, scrollY: window.scrollY },
     main: rect(main), section: rect(section), controls: rect(controls),
   }, null, 2);
 }

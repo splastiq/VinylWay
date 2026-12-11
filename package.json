@@ -1,6 +1,6 @@
 {
   "name": "vinyl-player",
-  "version": "1.13.1",
+  "version": "1.13.2",
   "license": "AGPL-3.0-only",
   "scripts": {
     "audio:build": "node scripts/build-audio.mjs",
